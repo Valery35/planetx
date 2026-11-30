@@ -223,6 +223,22 @@ class ViewshedDialog(QDialog):
             "Здания OpenFreeMap поднимают рельеф на свою высоту и закрывают "
             "обзор. Высота у части зданий условная. Здание уже шага расчёта "
             "может не попасть в расчёт. Только на Земле."))
+        self.radio = QCheckBox(tr("Радиовидимость"), self)
+        self.frequency = QDoubleSpinBox(self)
+        self.frequency.setRange(30.0, 100000.0)
+        self.frequency.setDecimals(1)
+        self.frequency.setValue(900.0)
+        self.frequency.setSuffix(tr(" МГц"))
+        self.frequency.setEnabled(False)
+        self.radio.toggled.connect(self.frequency.setEnabled)
+        self.radio.toggled.connect(lambda on: self.setWindowTitle(
+            tr("Радиовидимость") if on else tr("Видимость из точки")))
+        self.wavelength = QLabel(self)
+        self.wavelength.setText(tr("{value} м", value="0.333"))
+        self.frequency.valueChanged.connect(lambda mhz: self.wavelength.setText(
+            tr("{value} м", value="{:.4g}".format(viewshed.LIGHT_MHZ / mhz))))
+        self.radio.toggled.connect(self.wavelength.setEnabled)
+        self.wavelength.setEnabled(False)
         self.status = QLabel(self)
         self.status.setWordWrap(True)
         form = QFormLayout()
@@ -231,6 +247,9 @@ class ViewshedDialog(QDialog):
         form.addRow(tr("Высота цели"), self.target)
         form.addRow(tr("Радиус"), self.radius)
         form.addRow("", self.buildings)
+        form.addRow("", self.radio)
+        form.addRow(tr("Частота"), self.frequency)
+        form.addRow(tr("Длина волны"), self.wavelength)
         buttons = QDialogButtonBox(self)
         run = QPushButton(tr("Построить"), self)
         run.setDefault(True)

@@ -7472,6 +7472,18 @@ EN = {
         "The municipal boundaries could not be loaded.",
     "ОКТМО": "OKTMO",
 
+    "Радиовидимость": "Radio visibility",
+    "Радиовидимость…": "Radio visibility…",
+    "Просвет зоны Френеля с учётом рельефа и зданий.":
+        "Fresnel clearance with terrain and buildings.",
+    "Радиовидимость {time}": "Radio visibility {time}",
+    " МГц": " MHz",
+    "Частота": "Frequency",
+    "Длина волны": "Wavelength",
+    "Зона Френеля задета": "Fresnel obstruction",
+    "Зелёный — зона свободна, жёлтый — зона задета, красный — прямая перекрыта.":
+        "Green: clear zone. Yellow: Fresnel obstruction. Red: blocked line.",
+
 }
 
 _language = None

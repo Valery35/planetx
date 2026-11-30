@@ -119,6 +119,21 @@ class TestRaster(unittest.TestCase):
         self.assertAlmostEqual(math.radians(dlat) * el.A, 100.0, delta=1.0)
 
 
+class TestRadio(unittest.TestCase):
+    def test_off_axis_building_and_frequency(self):
+        rays, steps, step = vs.layout(2000.0, 2000.0 / vs.RADIO_STEPS)
+        ground = np.zeros((rays, steps))
+        buildings = ground.copy()
+        buildings[1, 59] = 30.0
+        def result(mhz):
+            return vs.radio_classes(ground, buildings, step, 20.0,
+                                          20.0, 2 * vs.ellipsoid.A, mhz)
+        self.assertEqual(result(100.0)[0, -1], 2)
+        self.assertEqual(result(2400.0)[0, -1], 1)
+        buildings[0, 59] = 30.0
+        self.assertEqual(result(2400.0)[0, -1], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
 

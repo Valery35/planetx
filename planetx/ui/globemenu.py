@@ -200,6 +200,9 @@ def relief_items(window, menu, lat, lon):
          tr("Что видно из точки в круге заданного радиуса."),
          lambda *a: window.viewshed_here(lat, lon))]
     if window.planet.earth:
+        items.append((tr("Радиовидимость…"),
+                      tr("Просвет зоны Френеля с учётом рельефа и зданий."),
+                      lambda *a: window.viewshed_here(lat, lon, radio=True)))
         items.append((tr("Инсоляция…"),
                       tr("Часы прямого солнца в сутки вокруг точки."),
                       lambda *a: window.insolation_here(lat, lon)))

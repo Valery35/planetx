@@ -41,6 +41,10 @@ MAX_TILES = 64  # тайлов высот под кругом
 TILE = 256  # пикселей тайла высот на сторону
 VISIBLE = (40, 200, 60)
 HIDDEN = (200, 40, 40)
+FRESNEL = (235, 190, 35)
+RADIO_STEPS = 120
+LIGHT_MHZ = 299.792458
+
 OPACITY = 0.45  # непрозрачность раскраски поверх снимка
 
 
@@ -120,12 +124,13 @@ def layout(radius_m, cell):
 class Viewshed:
     """Видимость из точки: visible - массив (лучи, шаги) bool."""
 
-    def __init__(self, lat, lon, radius_m, step, visible):
+    def __init__(self, lat, lon, radius_m, step, visible, radio=None):
         self.lat = lat
         self.lon = lon
         self.radius_m = radius_m
         self.step = step
         self.visible = visible
+        self.radio = radio
 
     @property
     def share(self):
@@ -135,8 +140,7 @@ class Viewshed:
         return float((self.visible * weights).sum()
                      / (weights.sum() * self.visible.shape[0]))
 
-    def at(self, lats, lons, radius):
-        """Видимость в точках: (видно, внутри круга), массивы bool."""
+    def _sample(self, lats, lons, radius):
         dist, az = distance_bearing(self.lat, self.lon, lats, lons, radius)
         rays, steps = self.visible.shape
         ray = np.rint(az / 360.0 * rays).astype(np.int64) % rays
@@ -144,8 +148,17 @@ class Viewshed:
         inside = dist <= self.radius_m
         near = index < 0  # клетка самой точки наблюдения
         index = np.clip(index, 0, steps - 1)
-        seen = self.visible[ray, index] | near
-        return seen & inside, inside
+        return ray, index, near, inside
+
+    def classes(self, lats, lons, radius):
+        ray, index, near, inside = self._sample(lats, lons, radius)
+        values = self.visible if self.radio is None else self.radio
+        return np.where(inside, np.where(near, 1, values[ray, index]),
+                        255).astype(np.uint8)
+
+    def at(self, lats, lons, radius):
+        values = self.classes(lats, lons, radius)
+        return (values == 1) | (values == 2), values != 255
 
 
 def compute(lat, lon, radius_m, cell, heights, observer=2.0, target=0.0,
@@ -179,6 +192,61 @@ def compute(lat, lon, radius_m, cell, heights, observer=2.0, target=0.0,
     return Viewshed(lat, lon, radius_m, step, slope_target >= before)
 
 
+def radio_classes(ground, obstacles, step, eye, target, bend, mhz):
+    """0 - закрыта прямая, 1 - свободно 60 % зоны, 2 - зона задета."""
+    rays, steps = ground.shape
+    distance = step * np.arange(1, steps + 1)
+    drop = distance ** 2 / bend
+    end = (ground + target - eye - drop) / distance
+    top = obstacles - eye - drop
+    slope = top / distance
+    before = np.maximum.accumulate(slope, axis=1)
+    blocked = obstacles > ground + target
+    blocked[:, 1:] |= end[:, 1:] < before[:, :-1]
+    cut = np.zeros_like(blocked)
+    wave = 0.36 * LIGHT_MHZ / mhz
+    angle = 2 * math.pi / rays
+    for i, d in enumerate(distance[:-1]):
+        ends = distance[i + 1:]
+        max_cross = math.sqrt(wave * min(d, distance[-1] / 4.0))
+        max_offset = min(rays // 4, math.ceil(math.asin(min(1.0, max_cross / d)) / angle))
+        for offset in range(-max_offset, max_offset + 1):
+            turn = offset * angle
+            along = d * math.cos(turn)
+            if along <= 0:
+                continue
+            cross2 = (d * math.sin(turn)) ** 2
+            squared = wave * along * (1.0 - along / ends) - cross2
+            active = squared > 0.0
+            roof = np.roll(top[:, i], offset)
+            cut[:, i + 1:] |= active & (
+                end[:, i + 1:] * along <
+                roof[:, None] + np.sqrt(np.maximum(squared, 0.0)))
+    return np.where(blocked, 0, np.where(cut, 2, 1)).astype(np.uint8)
+
+
+def compute_radio(lat, lon, reach, heights, obstacles, observer, target,
+                  mhz, radius=None, refraction=None):
+    """Рельеф задаёт высоты антенн, крыши входят в препятствия."""
+    radius = radius or ellipsoid.A
+    if refraction is None:
+        refraction = REFRACTION if ellipsoid.BODY.key == "earth" else 0.0
+    rays, steps, step = layout(reach, reach / RADIO_STEPS)
+    bearing = (np.arange(rays) * 360.0 / rays)[:, None]
+    dist = (step * np.arange(1, steps + 1))[None, :]
+    ys, xs = destinations(lat, lon, bearing, dist, radius)
+    ground = np.asarray(heights(ys.ravel(), xs.ravel())).reshape(ys.shape)
+    roof = (ground if obstacles is None else
+            np.maximum(ground, np.asarray(obstacles(ys.ravel(), xs.ravel()))
+                       .reshape(ys.shape)))
+    eye = float(heights(np.array([lat]), np.array([lon]))[0]) + observer
+    kind = radio_classes(ground, roof, step, eye, target,
+                         2 * radius / (1.0 - refraction), mhz)
+    if obstacles is not None and float(obstacles(np.array([lat]), np.array([lon]))[0]) > eye:
+        kind.fill(0)
+    return Viewshed(lat, lon, reach, step, kind != 0, kind)
+
+
 def raster(result, radius=None):
     """Видимость сеткой широт и долгот для растра: (север, запад,
     шаг широты, шаг долготы, байты - 1 видно, 0 скрыто, 255 вне круга,
@@ -193,18 +261,17 @@ def raster(result, radius=None):
     lats = north - (np.arange(rows) + 0.5) * dlat
     lons = west + (np.arange(cols) + 0.5) * dlon
     grid_lat, grid_lon = np.meshgrid(lats, lons, indexing="ij")
-    seen, inside = result.at(grid_lat, grid_lon, radius)
-    out = np.full(seen.shape, 255, dtype=np.uint8)
-    out[inside] = seen[inside].astype(np.uint8)
+    out = result.classes(grid_lat, grid_lon, radius)
     return lats[0], lons[0], dlat, dlon, out
 
 
 def tile_rgba(viewshed, lats, lons, radius):
     """Картинка тайла: видимое зелёное, скрытое красное, вне круга
     прозрачно. RGBA uint8 с премноженной альфой."""
-    seen, inside = viewshed.at(lats, lons, radius)
+    classes = viewshed.classes(lats, lons, radius)
     out = np.zeros(lats.shape + (4,), dtype=np.uint8)
-    for mask, rgb in ((seen, VISIBLE), (inside & ~seen, HIDDEN)):
+    for value, rgb in enumerate((HIDDEN, VISIBLE, FRESNEL)):
+        mask = classes == value
         out[mask, :3] = np.rint(np.array(rgb) * OPACITY)
         out[mask, 3] = round(OPACITY * 255)
     return out

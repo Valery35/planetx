@@ -413,7 +413,7 @@ class ToolsMixin:
         lat, lon = item.shape.points[0]
         self.viewshed_here(lat, lon, item.name or tr("Без названия"))
 
-    def viewshed_here(self, lat, lon, name=None):
+    def viewshed_here(self, lat, lon, name=None, radio=False):
         """Окно «Видимость из точки» для точки lat, lon - пункт меню
         на глобусе."""
         dialog = self.viewshed_dialog
@@ -423,6 +423,8 @@ class ToolsMixin:
             dialog.finished.connect(self._viewshed_done)
             self.viewshed_dialog = dialog
         dialog.point = (lat, lon)
+        dialog.radio.setEnabled(self.planet.earth)
+        dialog.radio.setChecked(radio)
         dialog.place.setText(self._point_title(lat, lon, name))
         dialog.status.setText("")
         dialog.ok.setEnabled(self.viewshed_result is not None)
@@ -437,14 +439,15 @@ class ToolsMixin:
             dialog.status.setText(tr("Для этого тела высот нет."))
             return
         lat, lon = dialog.point
-        cell = radius_m / viewshed.STEPS
+        mhz = dialog.frequency.value() if dialog.radio.isChecked() else None
+        cell = radius_m / (viewshed.RADIO_STEPS if mhz else viewshed.STEPS)
         _, keys = viewshed.height_tiles(lat, lon, radius_m, cell,
                                         ellipsoid.A,
                                         self.view.store.max_level)
         self._stop_roofs(self.viewshed_job)
         self.viewshed_job = {"lat": lat, "lon": lon, "radius": radius_m,
                              "cell": cell, "observer": observer,
-                             "target": target, "keys": keys,
+                             "target": target, "keys": keys, "mhz": mhz,
                              "started": time.monotonic(),
                              "roofs": self._roofs(dialog, lat, lon,
                                                   radius_m, cell)}
@@ -487,14 +490,23 @@ class ToolsMixin:
         self.spinner.set_job("viewshed")
         heights = self._surface_heights if roofs is None \
             else roofs.heights(self._surface_heights)
-        result = viewshed.compute(job["lat"], job["lon"], job["radius"],
-                                  job["cell"], heights,
-                                  observer=job["observer"],
-                                  target=job["target"])
+        if job["mhz"]:
+            result = viewshed.compute_radio(
+                job["lat"], job["lon"], job["radius"], self._surface_heights,
+                None if roofs is None else heights, job["observer"],
+                job["target"], job["mhz"])
+        else:
+            result = viewshed.compute(job["lat"], job["lon"], job["radius"],
+                                      job["cell"], heights,
+                                      observer=job["observer"],
+                                      target=job["target"])
         self._show_viewshed(result)
         text = tr("Видно {share} площади круга. Шаг расчёта {step} м.",
                   share="{:.0f}%".format(100.0 * result.share),
-                  step="{:.0f}".format(result.step))
+                  step="{:.1f}".format(result.step))
+        if result.radio is not None:
+            text += " " + tr("Зелёный — зона свободна, жёлтый — зона задета, "
+                             "красный — прямая перекрыта.")
         if missing:
             text += " " + tr("Загружены не все высоты, расчёт шёл "
                              "по менее подробным.")
@@ -550,7 +562,13 @@ class ToolsMixin:
         if accepted(code) and result is not None:
             north, west, dlat, dlon, data = viewshed.raster(result,
                                                             ellipsoid.A)
-            path = result_path("viewshed")
+            radio = result.radio is not None
+            path = result_path("radio_visibility" if radio else "viewshed")
+            classes = [(1, viewshed.VISIBLE, tr("Видно")),
+                       (0, viewshed.HIDDEN, tr("Скрыто"))]
+            if radio:
+                classes.append((2, viewshed.FRESNEL,
+                                tr("Зона Френеля задета")))
             if write_lat_lon(path, data, north, west, dlat, dlon,
                              byte=True):
                 scale = math.cos(math.radians(result.lat))
@@ -560,11 +578,10 @@ class ToolsMixin:
                         for a in np.linspace(0.0, 2.0 * math.pi, 72,
                                              endpoint=False)]
                 show_layer(self, add_paletted(
-                    path, tr("Видимость {time}",
+                    path, tr("Радиовидимость {time}" if radio else "Видимость {time}",
                              time=time.strftime("%H:%M")),
-                    Session(self, tr("Видимость")).group_for(ring),
-                    [(1, viewshed.VISIBLE, tr("Видно")),
-                     (0, viewshed.HIDDEN, tr("Скрыто"))],
+                    Session(self, tr("Радиовидимость") if radio else
+                            tr("Видимость")).group_for(ring), classes,
                     opacity=viewshed.OPACITY))
         self._clear_viewshed()
 
