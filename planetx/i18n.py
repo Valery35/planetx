@@ -7454,6 +7454,24 @@ EN = {
         "broadleaf trees. Near IR is needed.",
     "Без второго снимка":
         "No second image",
+    "3D-здания, Overture Maps": "3D buildings, Overture Maps",
+    "Объёмные здания Overture Maps из архива PMTiles. "
+    "Они видны, когда камера ближе 6 км к земле. "
+    "Строка заменяет 3D-здания векторной основы.":
+        "Overture Maps 3D buildings from a PMTiles archive. "
+        "They show when the camera is closer than 6 km to the ground. "
+        "This layer replaces the vector basemap buildings.",
+    "Муниципальные образования России": "Municipalities of Russia",
+    "Границы муниципальных районов, муниципальных и городских округов "
+    "России на 1 января 2025 года по справочнику СберИндекса. "
+    "Щелчок показывает вид образования, ОКТМО, регион и центр.":
+        "Boundaries of Russian municipal districts and urban and municipal "
+        "okrugs as of 1 January 2025, from SberIndex. Click a municipality "
+        "to see its type, OKTMO code, region and administrative centre.",
+    "Границы муниципальных образований не загрузились.":
+        "The municipal boundaries could not be loaded.",
+    "ОКТМО": "OKTMO",
+
 }
 
 _language = None

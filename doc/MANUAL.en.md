@@ -1267,14 +1267,15 @@ number of floors times 3.66 m. A building without either gets a height
 of 5 m. In the centre of Perm two thirds of the buildings have a height
 of their own, in the centre of Moscow almost all. In the outskirts many
 houses have the same height. The colour of a building comes from
-OpenStreetMap, otherwise the building is light grey. Roofs are flat.
+OpenStreetMap, otherwise the building is light grey. Roof shapes come from the data. A small footprint
+without courtyards or a roof shape gets a gabled roof.
 
 The bottom of a building stands at the lowest point of the terrain
 under its outline. A view snapshot waits until all buildings of the
 frame are loaded. A scene remembers whether buildings are on.
 
-The 3D buildings list in the Own vector base group of the Data sources
-window switches the source of buildings to Overture Maps. These are
+The 3D buildings, Overture Maps entry in Add data switches the globe
+to Overture Maps buildings. These are
 OpenStreetMap buildings together with the open sets of Microsoft,
 Google Open Buildings and Esri in one PMTiles archive. Where
 OpenStreetMap is incomplete, there are more buildings. Over Lagos the
@@ -1284,6 +1285,10 @@ is its height field, otherwise the number of floors times 3.66 m. The
 globe takes the latest Overture release from its catalogue. The
 Overture credit stands in the corner of the view while its buildings
 are on the globe.
+
+The Municipalities of Russia layer shows the SberIndex boundaries as
+of 1 January 2025. Names appear as you zoom in. Click inside a boundary
+to see the municipality type, OKTMO code, region and administrative centre.
 
 ### View properties
 

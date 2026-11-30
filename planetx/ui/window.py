@@ -805,6 +805,14 @@ class GlobeWindow(StateMixin, ThemesMixin, EarthDataMixin, BodyMixin,
         self.panel.add_source_requested.connect(self.add_tile_source)
         self.panel.bases_requested.connect(self.open_bases)
         settings = QgsSettings()
+        from .buildings import KEY as BUILDINGS, OVERTURE_KEY
+        from ..core import sources as datasources
+        old_source = settings.value(datasources.BUILDINGS_KEY, "")
+        if not settings.contains(EXTRA_KEY + OVERTURE_KEY) \
+                and old_source == datasources.OVERTURE:
+            was_on = settings.value(EXTRA_KEY + BUILDINGS, False, type=bool)
+            settings.setValue(EXTRA_KEY + OVERTURE_KEY, was_on)
+            settings.setValue(EXTRA_KEY + BUILDINGS, False)
         self.extras = {key: settings.value(EXTRA_KEY + key, default,
                                            type=bool)
                        for key, default in EXTRA_DEFAULTS.items()}

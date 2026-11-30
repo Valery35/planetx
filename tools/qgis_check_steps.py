@@ -29481,30 +29481,24 @@ def overture_on():
     """3D-здания Overture Maps над Лагосом: выпуск по каталогу STAC,
     тайлы из архива PMTiles, сетки в видеокарте, подпись Overture. Потом
     тех же мест здания основы."""
-    from qgis.core import QgsSettings
-    from planetx.core import sources
     from planetx.core.navigation import Pose
     window = state["window"]
     view = window.view
-    QgsSettings().setValue(sources.BUILDINGS_KEY, sources.OVERTURE)
     view.navigator.stop()
     view.navigator.set_pose(Pose(*OVERTURE_POSE))
-    window.set_extra("buildings", False)
     window.set_extra("buildings", True)
+    window.set_extra("overture", True)
     view.update()
 
 
 @check(40000)
 def overture_wait():
-    from qgis.core import QgsSettings
-    from planetx.core import sources
     window = state["window"]
     view = window.view
     view.grabFramebuffer().save(os.path.join(TEMP, "planetx_overture.png"))
     result["overture"] = {"overture": _overture_report(window),
                           "url": window.row_tool("buildings").overture_url}
-    QgsSettings().setValue(sources.BUILDINGS_KEY, "")
-    window.sources_changed("vector")
+    window.set_extra("buildings", True)
     view.update()
 
 
