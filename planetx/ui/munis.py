@@ -22,7 +22,8 @@ KEY = "munis"
 URL = ("https://raw.githubusercontent.com/Valery35/planetx-terrain/"
        "main/sberindex/munis_arcs.json.gz")
 CREDIT = ("SberIndex - CC BY-SA 4.0",
-          "https://sberindex.ru/ru/research/russian_municipal_districts_boundaries")
+          "https://sberindex.ru/ru/research/"
+          "russian_municipal_districts_boundaries")
 COLOR = (200, 60, 150)
 LIMIT = 256 << 20
 
@@ -106,8 +107,8 @@ class MunicipalTool(QObject):
 
     def _load(self, data):
         arcs = [_points(flat) for flat in data["arcs"]]
-        layer = QgsVectorLayer("MultiLineString?crs=EPSG:4326",
-                               tr("Муниципальные образования России"), "memory")
+        name = tr("Муниципальные образования России")
+        layer = QgsVectorLayer("MultiLineString?crs=EPSG:4326", name, "memory")
         features = []
         for arc in arcs:
             pieces = []
@@ -145,14 +146,15 @@ class MunicipalTool(QObject):
 
     def view_changed(self):
         window = self.window
-        if not self.on() or not self.units or window._view_width() > 3_000_000.0:
+        width = window._view_width()
+        if not self.on() or not self.units or width > 3_000_000.0:
             if self.labels:
                 self.labels = []
                 self.label_key = None
                 window._set_geo_marks()
             return
         pose = window.view.navigator.pose
-        width = window._view_width() / 111_320.0
+        width /= 111_320.0
         key = (round(pose.lat * 8), round(pose.lon * 8), round(width * 8))
         if key == self.label_key:
             return
@@ -192,13 +194,14 @@ class MunicipalTool(QObject):
         from .identify import Group
         if not self.on():
             return []
-        ids = sorted(set(self.index.intersects(QgsRectangle(lon, lat, lon, lat))))
+        bbox = QgsRectangle(lon, lat, lon, lat)
+        ids = sorted(set(self.index.intersects(bbox)))
         for i in ids:
             unit, rings = self.units[i]
             if sum(_contains(ring, lon, lat) for ring in rings) % 2:
-                values = [(label, str(unit[field]))
-                          for label, field in ((tr("Тип"), "kind"), (tr("ОКТМО"), "oktmo"),
-                                               (tr("Регион"), "region"), (tr("Центр"), "center"))
+                fields = ((tr("Тип"), "kind"), (tr("ОКТМО"), "oktmo"),
+                          (tr("Регион"), "region"), (tr("Центр"), "center"))
+                values = [(label, str(unit[field])) for label, field in fields
                           if unit.get(field)]
                 values.append((tr("Источник"), CREDIT[1]))
                 return [(Group(tr("Муниципальные образования России")),

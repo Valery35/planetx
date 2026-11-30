@@ -235,8 +235,7 @@ class ViewshedDialog(QDialog):
             tr("Радиовидимость") if on else tr("Видимость из точки")))
         self.wavelength = QLabel(self)
         self.wavelength.setText(tr("{value} м", value="0.333"))
-        self.frequency.valueChanged.connect(lambda mhz: self.wavelength.setText(
-            tr("{value} м", value="{:.4g}".format(viewshed.LIGHT_MHZ / mhz))))
+        self.frequency.valueChanged.connect(self._show_wavelength)
         self.radio.toggled.connect(self.wavelength.setEnabled)
         self.wavelength.setEnabled(False)
         self.status = QLabel(self)
@@ -264,3 +263,8 @@ class ViewshedDialog(QDialog):
         layout.addWidget(self.status)
         layout.addWidget(buttons)
         fit_status(self, layout)
+
+
+    def _show_wavelength(self, mhz):
+        value = "{:.4g}".format(viewshed.LIGHT_MHZ / mhz)
+        self.wavelength.setText(tr("{value} м", value=value))

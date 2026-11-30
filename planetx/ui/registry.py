@@ -10,7 +10,8 @@
 from ..core.rows import Registry
 from . import (aef, buildings, cables, cadastre, clouds, currents, cutaway,
                deposits, faults, fieldmap, fires, geoid, geomap, grid, infra,
-               magnetic, miningareas, munis, paleo, plants, platemotion, plates,
+               magnetic, miningareas, munis, paleo, plants, platemotion,
+               plates,
                quakes, satellites, sky, sun, surface, temperature, tilemaps,
                tileoverlays, transport, valuemaps, volcanoes, wiki)
 

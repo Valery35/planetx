@@ -209,7 +209,8 @@ def radio_classes(ground, obstacles, step, eye, target, bend, mhz):
     for i, d in enumerate(distance[:-1]):
         ends = distance[i + 1:]
         max_cross = math.sqrt(wave * min(d, distance[-1] / 4.0))
-        max_offset = min(rays // 4, math.ceil(math.asin(min(1.0, max_cross / d)) / angle))
+        width = math.asin(min(1.0, max_cross / d))
+        max_offset = min(rays // 4, math.ceil(width / angle))
         for offset in range(-max_offset, max_offset + 1):
             turn = offset * angle
             along = d * math.cos(turn)
@@ -242,8 +243,10 @@ def compute_radio(lat, lon, reach, heights, obstacles, observer, target,
     eye = float(heights(np.array([lat]), np.array([lon]))[0]) + observer
     kind = radio_classes(ground, roof, step, eye, target,
                          2 * radius / (1.0 - refraction), mhz)
-    if obstacles is not None and float(obstacles(np.array([lat]), np.array([lon]))[0]) > eye:
-        kind.fill(0)
+    if obstacles is not None:
+        at_transmitter = obstacles(np.array([lat]), np.array([lon]))[0]
+        if float(at_transmitter) > eye:
+            kind.fill(0)
     return Viewshed(lat, lon, reach, step, kind != 0, kind)
 
 

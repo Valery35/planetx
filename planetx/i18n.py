@@ -1130,15 +1130,6 @@ EN = {
          "disaster imagery from Vantor and Planet."),
     "Снимки событий":
         "Disaster imagery",
-    ("Откуда берутся 3D-здания. Векторная основа - здания OpenStreetMap в "
-     "её тайлах. Overture Maps - здания OpenStreetMap, открытые наборы "
-     "Microsoft, Esri и других одним архивом, их больше там, где "
-     "OpenStreetMap неполон, например в Африке и Азии."):
-        ("Where the 3D buildings come from. Vector base - OpenStreetMap "
-         "buildings in its tiles. Overture Maps - buildings of "
-         "OpenStreetMap and open sets of Microsoft, Esri and others in one "
-         "archive, there are more of them where OpenStreetMap is "
-         "incomplete, for example in Africa and Asia."),
     "PlanetX - облака точек лидара":
         "PlanetX - lidar point clouds",
     "Облака точек лидара ищутся в каталогах IGN и USGS…":
@@ -7471,6 +7462,8 @@ EN = {
     "Границы муниципальных образований не загрузились.":
         "The municipal boundaries could not be loaded.",
     "ОКТМО": "OKTMO",
+    "Регион": "Region",
+    "Центр": "Administrative centre",
 
     "Радиовидимость": "Radio visibility",
     "Радиовидимость…": "Radio visibility…",
@@ -7481,7 +7474,8 @@ EN = {
     "Частота": "Frequency",
     "Длина волны": "Wavelength",
     "Зона Френеля задета": "Fresnel obstruction",
-    "Зелёный — зона свободна, жёлтый — зона задета, красный — прямая перекрыта.":
+    "Зелёный — зона свободна, жёлтый — зона задета, "
+    "красный — прямая перекрыта.":
         "Green: clear zone. Yellow: Fresnel obstruction. Red: blocked line.",
 
 }

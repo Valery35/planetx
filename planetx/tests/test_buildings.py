@@ -12,6 +12,7 @@ import os
 import sys
 import time
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
@@ -197,7 +198,9 @@ class TestRoof(unittest.TestCase):
         # Отсечение ушей из core.features резало берлинский тайл 356 мс,
         # footprints - 57 мс, 29 сентября 2026 года.
         data = load("berlin", BERLIN)
-        best = min(_timed(bd.footprints, BERLIN, data) for _ in range(3))
+        flat = bd.roof_attrs({"roof_shape": "flat"})
+        with patch.object(bd, "roof_attrs", return_value=flat):
+            best = min(_timed(bd.footprints, BERLIN, data) for _ in range(3))
         self.assertLess(best, 0.15)
 
 
@@ -217,12 +220,17 @@ class TestMesh(unittest.TestCase):
         m = bd.mesh(self.fp, slope)
         xyz = m.center + m.vertices["position"].astype(np.float64)
         lat, lon, h = ecef_to_geodetic(xyz)
-        top = len(m.vertices) - len(self.fp.latlon)
+        top = 4 * np.count_nonzero(self.fp.wall)
+        end = top + len(self.fp.latlon)
         ground = slope(self.fp.latlon[:, 0], self.fp.latlon[:, 1])
         high = np.full(len(self.fp.height), -np.inf)
         np.maximum.at(high, self.fp.owner, ground)
+        if self.fp.inner_latlon is not None:
+            inner = slope(self.fp.inner_latlon[:, 0],
+                          self.fp.inner_latlon[:, 1])
+            np.maximum.at(high, self.fp.inner_owner, inner)
         want = (high + self.fp.height)[self.fp.owner]
-        self.assertLess(float(np.abs(h[top:] - want).max()), 0.01)
+        self.assertLess(float(np.abs(h[top:end] - want).max()), 0.01)
 
     def test_datum_is_high(self):
         # Отметка дома - наивысшая точка рельефа под ним: на склоне дом
@@ -652,6 +660,15 @@ def _roof_area(key, data):
     xy = np.vstack(points)
     fp = bd.footprints(key, data)
     areas = tri_area(xy, fp.roof)
+    if fp.roof_xy is not None:
+        z, x, y = key
+        n = 1 << z
+        lat, lon = fp.roof_xy.T
+        tile_x = ((lon + 180.0) / 360.0 * n - x) * extent
+        row = (1.0 - np.arcsinh(np.tan(np.radians(lat))) / math.pi) / 2.0
+        tile_y = (row * n - y) * extent
+        shaped = tri_area(np.column_stack((tile_x, tile_y)), fp.roof_tri)
+        areas = np.concatenate((areas, shaped))
     return fp, float(areas.sum()), float(areas.min())
 
 

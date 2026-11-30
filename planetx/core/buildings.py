@@ -349,7 +349,8 @@ def roof_attrs(attrs):
 
     Название формы по эталону (OSM2World/maplibre-landmarks) сверяется
     без учёта регистра, а "_" и "-" равнозначны: half-hipped и
-    half_hipped - одно и то же. Без roof_shape - двускатная: у домов OpenFreeMap атрибута нет. Незнакомые значения - плоская крыша,
+    half_hipped - одно и то же. Без roof_shape - двускатная. У домов
+    OpenFreeMap атрибута нет. Незнакомые значения - плоская крыша,
     как и flat, many, mixed, gabled_row.
     """
     name = (attrs.get("roof_shape") or "").strip().lower()

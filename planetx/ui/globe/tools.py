@@ -577,9 +577,10 @@ class ToolsMixin:
                          result.lon + reach * math.sin(a) / scale)
                         for a in np.linspace(0.0, 2.0 * math.pi, 72,
                                              endpoint=False)]
-                show_layer(self, add_paletted(
-                    path, tr("Радиовидимость {time}" if radio else "Видимость {time}",
-                             time=time.strftime("%H:%M")),
+                stamp = time.strftime("%H:%M")
+                title = tr("Радиовидимость {time}", time=stamp) if radio \
+                    else tr("Видимость {time}", time=stamp)
+                show_layer(self, add_paletted(path, title,
                     Session(self, tr("Радиовидимость") if radio else
                             tr("Видимость")).group_for(ring), classes,
                     opacity=viewshed.OPACITY))
