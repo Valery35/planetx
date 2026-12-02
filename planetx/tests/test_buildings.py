@@ -375,7 +375,8 @@ class TestRoofShapes(unittest.TestCase):
         self.assertEqual(bd.roof_attrs({"roof_shape": "round"}).shape,
                          bd.ROUND)
         # Скат строится только по известной форме.
-        for attrs in ({}, {'roof_shape': ' '}, {'roof_height': 3}, {'roof_shape': 'unknown'}):
+        for attrs in ({}, {'roof_shape': ' '}, {'roof_height': 3},
+                      {'roof_shape': 'unknown'}):
             self.assertEqual(bd.roof_attrs(attrs).shape, bd.FLAT)
         self.assertEqual(bd.roof_attrs({"roof_shape": "flat"}).shape, bd.FLAT)
         # Односкатные: skillion и его имена в Overture.
