@@ -1267,8 +1267,7 @@ number of floors times 3.66 m. A building without either gets a height
 of 5 m. In the centre of Perm two thirds of the buildings have a height
 of their own, in the centre of Moscow almost all. In the outskirts many
 houses have the same height. The colour of a building comes from
-OpenStreetMap, otherwise the building is light grey. Roof shapes come from the data. A small footprint
-without courtyards or a roof shape gets a gabled roof.
+OpenStreetMap, otherwise the building is light grey. Roof shapes come from the data. Buildings without a known roof shape are shown with flat roofs.
 
 The bottom of a building stands at the lowest point of the terrain
 under its outline. A view snapshot waits until all buildings of the

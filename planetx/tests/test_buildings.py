@@ -374,8 +374,9 @@ class TestRoofShapes(unittest.TestCase):
                          bd.HALF_HIPPED)
         self.assertEqual(bd.roof_attrs({"roof_shape": "round"}).shape,
                          bd.ROUND)
-        # Без roof_shape - двускатная: OpenFreeMap не даёт атрибута.
-        self.assertEqual(bd.roof_attrs({}).shape, bd.GABLED)
+        # Скат строится только по известной форме.
+        for attrs in ({}, {'roof_shape': ' '}, {'roof_height': 3}, {'roof_shape': 'unknown'}):
+            self.assertEqual(bd.roof_attrs(attrs).shape, bd.FLAT)
         self.assertEqual(bd.roof_attrs({"roof_shape": "flat"}).shape, bd.FLAT)
         # Односкатные: skillion и его имена в Overture.
         for name in ("skillion", "lean_to", "lean-to", "monopitch", "shed"):
