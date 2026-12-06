@@ -6,8 +6,9 @@ from string import Template
 
 from qgis.core import (Qgis, QgsCoordinateReferenceSystem,
                        QgsCoordinateTransform, QgsCsException,
-                       QgsMapLayerStyle, QgsProject, QgsSQLStatement, QgsUnitTypes,
-                       QgsVectorLayer, QgsVirtualLayerDefinition, QgsWkbTypes)
+                       QgsMapLayerStyle, QgsProject, QgsSQLStatement,
+                       QgsUnitTypes, QgsVectorLayer, QgsVirtualLayerDefinition,
+                       QgsWkbTypes)
 
 from ..core.overlay import HALF_WORLD
 
