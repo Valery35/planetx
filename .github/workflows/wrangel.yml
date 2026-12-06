@@ -1,0 +1,33 @@
+name: Wrangel polygon
+on:
+  pull_request:
+    paths:
+      - 'planetx/net/dateline.py'
+      - 'planetx/net/overlay.py'
+      - 'planetx/core/features.py'
+      - 'tools/qgis_wrangel.py'
+      - '.github/workflows/wrangel.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qgis:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install QGIS and the software OpenGL driver
+        run: |
+          apt-get update -qq
+          apt-get install -y --no-install-recommends python3-qgis python3-opengl python3-pil xvfb xauth libgl1-mesa-dri
+      - name: Render tiles and click a polygon across 180 degrees
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          WRANGEL_FRAME: wrangel.png
+        run: xvfb-run -a /usr/bin/python3 tools/qgis_wrangel.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wrangel-globe
+          path: wrangel.png

@@ -45,6 +45,7 @@ from ..core.overlay import mercator_bounds
 from ..core.tile_queue import TileQueue
 from ..qt_compat import enum
 from . import pools
+from .dateline import polygon_display
 from .loader import (ALWAYS_NETWORK, CACHE_CONTROL, HTTP_STATUS, MARK,
                      NO_ERROR, PREFER_CACHE, REDIRECT, SAFE_REDIRECT,
                      STALL, Throttle, network)
@@ -693,6 +694,8 @@ class LayerOverlay(QObject):
                  time_range=None):
         super().__init__(parent)
         self.layers = list(layers)
+        self._display = {layer.id(): polygon_display(layer)
+                         for layer in self.layers}
         # Наименьший уровень тайла, с которого слой рисуется, по id слоя.
         self.min_levels = dict(min_levels or {})
         # Промежуток шкалы времени глобуса, QgsDateTimeRange или None.
@@ -775,7 +778,7 @@ class LayerOverlay(QObject):
         self.layers = [layer for layer in self.layers
                        if not sip.isdeleted(layer)]
         settings = QgsMapSettings()
-        settings.setLayers([layer for layer in self.layers
+        settings.setLayers([self._display[layer.id()] for layer in self.layers
                             if key[0] >= self.min_levels.get(layer.id(), 0)])
         settings.setDestinationCrs(self.crs)
         settings.setExtent(QgsRectangle(*mercator_bounds(*key)))
