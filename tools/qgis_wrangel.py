@@ -113,6 +113,11 @@ def check_clicks():
     print("Qt clicks, ring closure, saved vertices:", shape.points, flush=True)
     path = os.environ.get("WRANGEL_FRAME")
     if path:
+        # Supply a neutral offline basemap so the normal globe render loop is ready.
+        from planetx.render.view import START_KEYS
+        tile = np.full((16, 16, 4), (90, 90, 90, 255), dtype=np.uint8)
+        for key in START_KEYS:
+            v.add_image(key, tile)
         image = v.grabFramebuffer()
         assert v.isValid() and not image.isNull() and not v.error
         assert image.save(path)
