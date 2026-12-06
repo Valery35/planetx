@@ -2,12 +2,30 @@
 # PlanetX - трёхмерный глобус для QGIS.
 # Copyright (C) 2026 ООО «Информ++». Лицензия GNU GPL версии 3.
 """Геометрия регионального слоя для тайлов по обе стороны 180°."""
+from string import Template
+
 from qgis.core import (Qgis, QgsCoordinateReferenceSystem,
                        QgsCoordinateTransform, QgsCsException,
-                       QgsMapLayerStyle, QgsProject, QgsUnitTypes,
+                       QgsMapLayerStyle, QgsProject, QgsSQLStatement, QgsUnitTypes,
                        QgsVectorLayer, QgsVirtualLayerDefinition, QgsWkbTypes)
 
 from ..core.overlay import HALF_WORLD
+
+
+# QgsVirtualLayerDefinition accepts a complete query, without bind parameters.
+# Substitutions are quoted identifiers or numbers obtained from the CRS.
+_DISPLAY_QUERY = Template("""
+    SELECT ${columns}${uid}, CastToMultiPolygon(ST_Collect(
+        ShiftCoords(${projected}, ${half_world}, 0),
+        ShiftCoords(${projected}, -${half_world}, 0))) AS ${geom}
+    FROM (
+        SELECT ${columns}src.rowid AS ${uid},
+            ST_Transform(ShiftCoords(ST_Shift_Longitude(ST_Transform(
+                SetSRID(densify_by_distance(src.geometry, ${step}), ${srid}),
+                4326)), -180, 0), 3857) AS ${projected}
+        FROM src
+    )
+""")
 
 
 def polygon_display(layer):
@@ -37,10 +55,6 @@ def polygon_display(layer):
     # Географические долготы сдвигаются в окрестность нуля, где
     # проекция не рвёт кольца. Две копии разнесены на оборот Земли.
     # Граница тайла обрезает заливку, без ложной линии контура на шве.
-    srid = crs.postgisSrid()
-    dense = f'SetSRID(densify_by_distance(geometry,{step!r}),{srid})'
-    shifted = f'ST_Shift_Longitude(ST_Transform({dense},4326))'
-    local = f'ShiftCoords({shifted},-180,0)'
     fields = layer.fields().names()
     uid = '_px_id'
     geom = '_px_geom'
@@ -52,19 +66,18 @@ def polygon_display(layer):
         geom += '_'
     while projected in used:
         projected += '_'
-    columns = ''.join('"' + name.replace('"', '""') + '", ' for name in fields)
+    quote = QgsSQLStatement.quotedIdentifier
+    columns = ''.join(quote(name) + ', ' for name in fields)
     definition = QgsVirtualLayerDefinition()
     definition.addSource('src', layer.id())
     definition.setUid(uid)
     definition.setGeometryField(geom)
     definition.setGeometrySrid(3857)
     definition.setGeometryWkbType(QgsWkbTypes.MultiPolygon)
-    definition.setQuery(
-        f'SELECT {columns}{uid}, CastToMultiPolygon(ST_Collect('
-        f'ShiftCoords({projected},{HALF_WORLD},0),'
-        f'ShiftCoords({projected},{-HALF_WORLD},0))) AS {geom} '
-        f'FROM (SELECT {columns}src.rowid AS {uid}, '
-        f'ST_Transform({local},3857) AS {projected} FROM src)')
+    definition.setQuery(_DISPLAY_QUERY.substitute(
+        columns=columns, uid=quote(uid), geom=quote(geom),
+        projected=quote(projected), step=float(step),
+        srid=int(crs.postgisSrid()), half_world=float(HALF_WORLD)))
     display = QgsVectorLayer(definition.toString(), layer.name(), 'virtual')
     if not display.isValid():
         return layer
