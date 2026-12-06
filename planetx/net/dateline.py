@@ -37,8 +37,10 @@ def polygon_display(layer):
     # Географические долготы сдвигаются в окрестность нуля, где
     # проекция не рвёт кольца. Две копии разнесены на оборот Земли.
     # Граница тайла обрезает заливку, без ложной линии контура на шве.
-    dense = f'SetSRID(densify_by_distance(geometry,{step!r}),{crs.postgisSrid()})'
-    local = f'ShiftCoords(ST_Shift_Longitude(ST_Transform({dense},4326)),-180,0)'
+    srid = crs.postgisSrid()
+    dense = f'SetSRID(densify_by_distance(geometry,{step!r}),{srid})'
+    shifted = f'ST_Shift_Longitude(ST_Transform({dense},4326))'
+    local = f'ShiftCoords({shifted},-180,0)'
     fields = layer.fields().names()
     uid = '_px_id'
     geom = '_px_geom'
