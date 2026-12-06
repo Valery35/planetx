@@ -27,7 +27,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 def source():
     path = os.environ.get("WRANGEL_GPKG")
     if path:
-        return QgsVectorLayer(path + "|layername=wrangel_polyg", "island", "ogr")
+        uri = path + "|layername=wrangel_polyg"
+        return QgsVectorLayer(uri, "island", "ogr")
     layer = QgsVectorLayer("Polygon?crs=epsg:3411", "control", "memory")
     feature = QgsFeature()
     feature.setGeometry(QgsGeometry.fromPolygonXY([[QgsPointXY(x, y)
@@ -47,8 +48,8 @@ def check_tiles(layer):
         {"color": "255,0,0,255", "outline_style": "no"}))
     original = next(layer.getFeatures()).geometry()
     overlay = LayerOverlay([layer])
-    transform = QgsCoordinateTransform(QgsCoordinateReferenceSystem("EPSG:3857"),
-                                       layer.crs(), project)
+    mercator = QgsCoordinateReferenceSystem("EPSG:3857")
+    transform = QgsCoordinateTransform(mercator, layer.crs(), project)
     wrong = 0
     count = 0
     for x in (0, 31):
@@ -106,14 +107,15 @@ def check_clicks():
     w.place_dialog.close()
     store = MyPlaces(w.myplaces.path)
     store.load()
-    shape = next(p.shape for p in store.places if p.shape.name == "Wrangel 180 test")
+    shape = next(p.shape for p in store.places
+                 if p.shape.name == "Wrangel 180 test")
     mesh = geometry(shape)
     assert shape.kind == "polygon" and len(mesh.triangles) == 6
     assert np.all(np.abs(mesh.ring[:, 1]) > 175)
     print("Qt clicks, ring closure, saved vertices:", shape.points, flush=True)
     path = os.environ.get("WRANGEL_FRAME")
     if path:
-        # Supply a neutral offline basemap so the normal globe render loop is ready.
+        # A neutral offline basemap enables the normal globe render loop.
         from planetx.render.view import START_KEYS
         tile = np.full((16, 16, 4), (90, 90, 90, 255), dtype=np.uint8)
         for key in START_KEYS:
@@ -122,7 +124,8 @@ def check_clicks():
         assert v.isValid() and not image.isNull() and not v.error
         assert image.save(path)
         # Compare with the same frame and camera after hiding the polygon.
-        place = next(p for p in w.myplaces.places if p.shape.name == shape.name)
+        place = next(p for p in w.myplaces.places
+                     if p.shape.name == shape.name)
         w.myplaces.set_visible(place.key, False)
         background = v.grabFramebuffer()
         a = np.array([p.x() for p in pixels])
@@ -134,7 +137,8 @@ def check_clicks():
             return c.red() + c.blue() - 2 * c.green()
         diffs = [magenta(image, x, y) - magenta(background, x, y)
                  for x, y in inside]
-        print("OpenGL", v.gl_info, "interior colour differences", diffs, flush=True)
+        print("OpenGL", v.gl_info, "interior colour differences", diffs,
+              flush=True)
         assert min(diffs) > 10
 
 
