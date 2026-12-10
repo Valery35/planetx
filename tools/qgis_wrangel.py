@@ -75,6 +75,74 @@ def check_tiles(layer):
     assert next(layer.getFeatures()).geometry().asWkb() == original.asWkb()
 
 
+def check_arctic_overlays():
+    from qgis.core import QgsLineSymbol
+    from qgis.PyQt.QtCore import QEventLoop, QTimer
+    from planetx.net.overlay import LayerOverlay
+
+    project = QgsProject.instance()
+    geo = QgsCoordinateReferenceSystem("EPSG:4326")
+    polar = QgsVectorLayer("LineString?crs=epsg:3411", "lines", "memory")
+    transform = QgsCoordinateTransform(geo, polar.crs(), project)
+    feature = QgsFeature()
+    feature.setGeometry(QgsGeometry.fromPolylineXY([
+        transform.transform(QgsPointXY(lon, 71)) for lon in (179, -179)]))
+    assert polar.dataProvider().addFeatures([feature])[0]
+    polar.updateExtents()
+    project.addMapLayer(polar)
+    polar.renderer().setSymbol(QgsLineSymbol.createSimple({
+        "line_color": "red", "line_width": "2", "line_width_unit": "Pixel"}))
+
+    def render(overlay, key):
+        job = overlay._job(key)
+        loop = QEventLoop()
+        job.finished.connect(loop.quit)
+        timer = QTimer()
+        timer.setSingleShot(True)
+        timer.timeout.connect(loop.quit)
+        timer.start(30000)
+        job.start()
+        loop.exec()
+        assert timer.isActive() and not job.errors()
+        return job.renderedImage()
+
+    overlay = LayerOverlay([polar])
+    world = render(overlay, (0, 0, 0))
+    assert any(world.pixelColor(0, y).alpha() for y in range(256))
+    assert any(world.pixelColor(255, y).alpha() for y in range(256))
+    assert not any(world.pixelColor(128, y).alpha() for y in range(256))
+    for x, near, far in [(0, 1, 200), (31, 254, 55)]:
+        tile = render(overlay, (5, x, 6))
+        assert any(tile.pixelColor(near, y).alpha() for y in range(256))
+        assert not any(tile.pixelColor(far, y).alpha() for y in range(256))
+
+    ice = QgsVectorLayer("Polygon?crs=epsg:4326", "ice", "memory")
+    east = 180.0000000001
+    shape = QgsGeometry.fromWkt(
+        f"POLYGON ((170 69,{east} 69,{east} 72,170 72,170 69),"
+        "(174 70,174 71,176 71,176 70,174 70))")
+    feature.setGeometry(shape)
+    assert ice.dataProvider().addFeatures([feature])[0]
+    ice.updateExtents()
+    project.addMapLayer(ice)
+    ice.renderer().setSymbol(QgsFillSymbol.createSimple({
+        "color": "255,0,0,255", "outline_style": "no"}))
+    overlay = LayerOverlay([ice])
+    to_geo = QgsCoordinateTransform(overlay.crs, geo, project)
+    for x in (0, 31):
+        key = (5, x, 6)
+        image = render(overlay, key)
+        extent = overlay._settings(key).extent()
+        for row in range(7, 256, 16):
+            for col in range(7, 256, 16):
+                point = to_geo.transform(
+                    extent.xMinimum() + extent.width() * (col + .5) / 256,
+                    extent.yMaximum() - extent.height() * (row + .5) / 256)
+                filled = image.pixelColor(col, row).alpha() > 127
+                assert filled == shape.contains(point)
+    project.removeMapLayers([ice.id(), polar.id()])
+
+
 def check_clicks():
     from planetx.core.ellipsoid import geodetic_to_ecef
     from planetx.core.features import geometry
@@ -148,6 +216,7 @@ if __name__ == "__main__":
         app = start_app()
         qgis.utils.iface = get_iface()
         check_tiles(source())
+        check_arctic_overlays()
         check_clicks()
         # Qt network and render workers belong to the standalone test process.
         sys.stdout.flush()
