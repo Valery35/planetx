@@ -36,16 +36,16 @@ from qgis.core import (Qgis, QgsCoordinateReferenceSystem,
 from qgis.PyQt.QtCore import (QObject, QRunnable, QSize, QTimer,
                               QUrl, pyqtSignal)
 from qgis.PyQt import sip
-from qgis.PyQt.QtGui import QColor, QImage
+from qgis.PyQt.QtGui import QColor, QImage, QPainter
 from qgis.PyQt.QtNetwork import QNetworkRequest
 
 from ..core import sources
 from ..core.mipmap import mip_chain
-from ..core.overlay import mercator_bounds
+from ..core.overlay import HALF_WORLD, mercator_bounds
 from ..core.tile_queue import TileQueue
 from ..qt_compat import enum
 from . import pools
-from .dateline import polygon_display
+from .dateline import polygon_display, tile_context, tile_operations
 from .loader import (ALWAYS_NETWORK, CACHE_CONTROL, HTTP_STATUS, MARK,
                      NO_ERROR, PREFER_CACHE, REDIRECT, SAFE_REDIRECT,
                      STALL, Throttle, network)
@@ -679,6 +679,47 @@ def _expression_context(project):
     return _context["value"]
 
 
+class _WorldJob(QObject):
+    """Render two half-width views at the same resolution as the world tile."""
+    finished = pyqtSignal()
+
+    def __init__(self, halves):
+        super().__init__()
+        self.parts = [QgsMapRendererParallelJob(s) for s in halves]
+        self.remaining = len(self.parts)
+        for part in self.parts:
+            part.finished.connect(self._part_finished)
+
+    def _part_finished(self):
+        self.remaining -= 1
+        if not self.remaining:
+            self.finished.emit()
+
+    def start(self):
+        for part in self.parts:
+            part.start()
+
+    def cancel(self):
+        for part in self.parts:
+            part.cancel()
+
+    def cancelWithoutBlocking(self):
+        for part in self.parts:
+            part.cancelWithoutBlocking()
+
+    def errors(self):
+        return [error for part in self.parts for error in part.errors()]
+
+    def renderedImage(self):
+        result = QImage(TILE_SIZE, TILE_SIZE, PREMULTIPLIED)
+        result.fill(0)
+        painter = QPainter(result)
+        for i, part in enumerate(self.parts):
+            painter.drawImage(i * (TILE_SIZE // 2), 0, part.renderedImage())
+        painter.end()
+        return result
+
+
 class LayerOverlay(QObject):
     """Картинки тайлов из слоёв QGIS.
 
@@ -702,6 +743,9 @@ class LayerOverlay(QObject):
         # Слои с действующими временными свойствами рисуются в нём.
         self.time_range = time_range
         self.crs = QgsCoordinateReferenceSystem("EPSG:3857")
+        context = QgsProject.instance().transformContext()
+        self.operations = tile_operations(self._display.values(), self.crs,
+                                          context)
         self.queue = TileQueue(max_active=MAX_JOBS)
         self.jobs = {}
         # Задания, которые уже не нужны, но ещё живы. Отпустить объект
@@ -769,7 +813,7 @@ class LayerOverlay(QObject):
     def busy(self):
         return len(self.queue) + len(self.preparing)
 
-    def _settings(self, key):
+    def _settings(self, key, half=None):
         # Слой могли удалить из проекта, пока наложение ещё не
         # пересобрано, например замена группы слоёв другим модулем.
         # Обращение к удалённому слою давало ошибку
@@ -781,8 +825,14 @@ class LayerOverlay(QObject):
         settings.setLayers([self._display[layer.id()] for layer in self.layers
                             if key[0] >= self.min_levels.get(layer.id(), 0)])
         settings.setDestinationCrs(self.crs)
-        settings.setExtent(QgsRectangle(*mercator_bounds(*key)))
-        settings.setOutputSize(QSize(TILE_SIZE, TILE_SIZE))
+        west, south, east, north = mercator_bounds(*key)
+        if half == 0:
+            east = 0.0
+        elif half == 1:
+            west = 0.0
+        settings.setExtent(QgsRectangle(west, south, east, north))
+        width = TILE_SIZE if half is None else TILE_SIZE // 2
+        settings.setOutputSize(QSize(width, TILE_SIZE))
         settings.setOutputDpi(96)
         settings.setBackgroundColor(QColor(0, 0, 0, 0))
         # Картинка сразу в формате текстуры, перевод в рабочем потоке
@@ -795,12 +845,19 @@ class LayerOverlay(QObject):
         # Слои проекта в своих системах координат и со стилями на
         # выражениях: преобразования и переменные берутся из проекта.
         project = QgsProject.instance()
-        settings.setTransformContext(project.transformContext())
+        longitude = (west + east) * 90.0 / HALF_WORLD
+        settings.setTransformContext(tile_context(
+            project.transformContext(), self.crs, self.operations, longitude))
         settings.setExpressionContext(_expression_context(project))
         if self.time_range is not None:
             settings.setIsTemporal(True)
             settings.setTemporalRange(self.time_range)
         return settings
+
+    def _job(self, key):
+        if key[0] == 0 and any(polar for _, _, _, polar in self.operations):
+            return _WorldJob([self._settings(key, half) for half in (0, 1)])
+        return QgsMapRendererParallelJob(self._settings(key))
 
     def _pump(self):
         wait = Throttle.wait(self.last_start)
@@ -811,7 +868,7 @@ class LayerOverlay(QObject):
         key = self.queue.next()
         if key is None:
             return
-        job = QgsMapRendererParallelJob(self._settings(key))
+        job = self._job(key)
         job.finished.connect(lambda key=key, job=job: self._finished(key, job))
         self.jobs[key] = job
         self.started_at[key] = time.perf_counter()

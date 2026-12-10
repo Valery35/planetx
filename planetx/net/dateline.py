@@ -2,6 +2,7 @@
 # PlanetX - трёхмерный глобус для QGIS.
 # Copyright (C) 2026 ООО «Информ++». Лицензия GNU GPL версии 3.
 """Геометрия регионального слоя для тайлов по обе стороны 180°."""
+import logging
 from string import Template
 
 from qgis.core import (Qgis, QgsCoordinateReferenceSystem,
@@ -87,3 +88,58 @@ def polygon_display(layer):
     style.writeToLayer(display)
     display.selectByIds(layer.selectedFeatureIds())
     return display
+
+
+def tile_operations(layers, destination, context):
+    """Keep the PROJ operation and datum chosen by QGIS for each CRS."""
+    result = []
+    seen = []
+    for layer in layers:
+        if not isinstance(layer, QgsVectorLayer):
+            continue
+        src = layer.crs()
+        line = layer.geometryType() == QgsWkbTypes.LineGeometry
+        # Polar stereographic linework can cross the cut of Web Mercator.
+        params = src.toProj().split() if line else []
+        polar = '+proj=stere' in params and (
+            '+lat_0=90' in params or '+lat_0=-90' in params)
+        bounds = layer.extent()
+        # Some geographic datasets have a seam rounded a fraction of a
+        # degree beyond 180. PROJ otherwise moves it an entire world.
+        rounded = src.authid() == 'EPSG:4326' and (
+            -180.000001 <= bounds.xMinimum() <= bounds.xMaximum() <= 180.000001
+            and (bounds.xMinimum() < -180 or bounds.xMaximum() > 180))
+        if not (polar or rounded) or src in seen or bounds.isNull():
+            continue
+        transform = QgsCoordinateTransform(src, destination, context)
+        try:
+            if polar:
+                to_geo = QgsCoordinateTransform(
+                    src, QgsCoordinateReferenceSystem('EPSG:4326'), context)
+                box = to_geo.transformBoundingBox(
+                    bounds, Qgis.TransformDirection.Forward, True)
+                if -180 < box.xMinimum() <= box.xMaximum() < 180:
+                    continue
+            transform.transform(bounds.center())
+        except QgsCsException as error:
+            logging.getLogger(__name__).debug("Layer %s: %s", layer.id(),
+                                              error)
+            continue
+        operation = transform.instantiatedCoordinateOperationDetails().proj
+        prefix, separator, last = operation.rpartition(' +step ')
+        if not separator or not last.startswith('+proj=webmerc '):
+            continue
+        seen.append(src)
+        result.append((src, prefix, last, polar))
+    return result
+
+
+def tile_context(context, destination, operations, longitude):
+    """Put the cut opposite the tile and retain its EPSG:3857 bounds."""
+    for src, prefix, last, polar in operations:
+        if polar:
+            prefix += (' +step +proj=longlat +ellps=WGS84'
+                       f' +lon_wrap={longitude}')
+        operation = prefix + ' +step ' + last + ' +over'
+        context.addCoordinateOperation(src, destination, operation)
+    return context
