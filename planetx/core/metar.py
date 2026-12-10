@@ -1,3 +1,6 @@
+# -*- coding: utf-8 -*-
+# PlanetX - трёхмерный глобус для QGIS.
+# Copyright (C) 2026 ООО «Информ++». Лицензия GNU GPL версии 3.
 """Наблюдения авиационных метеостанций NOAA Aviation Weather Center."""
 import csv
 import gzip
