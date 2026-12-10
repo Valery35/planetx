@@ -12,6 +12,16 @@ import os
 __all__ = ["tr", "is_russian", "set_language", "EN"]
 
 EN = {
+    "Метеостанции": "Weather stations",
+    "Последние наблюдения METAR/SPECI. Щёлкните по станции, чтобы "
+    "увидеть погоду и время наблюдения UTC.":
+        "Latest METAR/SPECI observations. Click a station to see the "
+        "weather and observation time in UTC.",
+    "Не удалось обновить метеостанции.": "Weather station update failed.",
+    "Порывы (м/с)": "Gusts (m/s)",
+    "Давление на уровне моря (гПа)": "Sea level pressure (hPa)",
+    "Ветер (°)": "Wind (°)",
+    "Ветер (м/с)": "Wind (m/s)",
     # Сводка значений участка окон анализа, 30 октября 2026 года.
     "{title} - среднее {mean}{unit}, разброс {std}{unit}, "
     "квантили 10, 25, 50, 75 и 90 % - {p10}, {q1}, {median}, "
