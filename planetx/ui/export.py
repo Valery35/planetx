@@ -18,12 +18,13 @@ import uuid
 
 import numpy as np
 from qgis.core import (QgsColorRampShader, QgsCoordinateTransformContext,
+                       QgsFeatureRequest,
                        QgsLayerTreeGroup, QgsMarkerSymbol, QgsProject,
                        QgsProperty,
                        QgsRasterLayer, QgsRasterShader, QgsRectangle,
                        QgsSingleBandPseudoColorRenderer,
                        QgsSingleSymbolRenderer, QgsSymbolLayer,
-                       QgsVectorFileWriter, QgsVectorLayer)
+                       QgsVectorFileWriter, QgsVectorLayer, QgsWkbTypes)
 from qgis.PyQt.QtGui import QColor
 
 from ..core.sync import inside
@@ -93,7 +94,19 @@ def write_layer(path, name, layer, box, first):
     options = QgsVectorFileWriter.SaveVectorOptions()
     options.driverName = "GPKG"
     options.layerName = name
-    options.filterExtent = QgsRectangle(box[0], box[1], box[2], box[3])
+    west, south, east, north = box
+    if (west > east and layer.crs().authid() == "EPSG:4326"
+            and QgsWkbTypes.flatType(layer.wkbType()) == QgsWkbTypes.Point):
+        # QgsRectangle normalizes west > east to the opposite longitude range.
+        ids = set()
+        for left, right in ((west, 180.0), (-180.0, east)):
+            request = QgsFeatureRequest().setFilterRect(
+                QgsRectangle(left, south, right, north))
+            request.setNoAttributes()
+            ids.update(feature.id() for feature in layer.getFeatures(request))
+        layer = layer.materialize(QgsFeatureRequest().setFilterFids(list(ids)))
+    else:
+        options.filterExtent = QgsRectangle(west, south, east, north)
     if not first:
         options.actionOnExistingFile = \
             QgsVectorFileWriter.ActionOnExistingFile.CreateOrOverwriteLayer \
