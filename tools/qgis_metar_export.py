@@ -1,3 +1,6 @@
+# -*- coding: utf-8 -*-
+# PlanetX - трёхмерный глобус для QGIS.
+# Copyright (C) 2026 ООО «Информ++». Лицензия GNU GPL версии 3.
 """Regression check for the GeoPackage export in a real QGIS runtime."""
 import sys
 import tempfile
@@ -24,7 +27,8 @@ def main():
                             "270", 4.0, None, None, "METAR " + code])
                for code, lon, lat in stations]
     tool = SimpleNamespace(layer=station_layer(records))
-    tool.export_parts = lambda key, title: StationTool.export_parts(tool, key, title)
+    tool.export_parts = lambda key, title: StationTool.export_parts(
+        tool, key, title)
     window = SimpleNamespace(row_tool=lambda key: tool)
     checks = TestCase()
     cases = [("ordinary", (-2, 50, 6, 54), ["EGLL", "EHAM"]),
@@ -37,12 +41,14 @@ def main():
             count = StateMixin._export_qgis(window, KEY, "METAR", path, box)
             saved = QgsVectorLayer(path + "|layername=" + KEY, KEY, "ogr")
             checks.assertTrue(saved.isValid())
-            rows = sorted((f["station"], f["metar"]) for f in saved.getFeatures())
-            print(label, "reported:", count, "codes:", [r[0] for r in rows], flush=True)
+            rows = sorted((f["station"], f["metar"]) for f in
+                          saved.getFeatures())
+            print(label, "reported:", count, "codes:", [r[0] for r in rows])
             del saved
             QgsProject.instance().removeAllMapLayers()
             checks.assertEqual(count, len(expected))
-            checks.assertEqual(rows, [(code, "METAR " + code) for code in expected])
+            expected_rows = [(code, "METAR " + code) for code in expected]
+            checks.assertEqual(rows, expected_rows)
 
 
 if __name__ == "__main__":
