@@ -95,15 +95,16 @@ function player(){
       };
       script.src='https://maps.googleapis.com/maps/api/js?loading=async&callback=initPano&language='+(ru?'ru':'en')+'&key='+token;
     }else if(provider==='mapillary'){
+      // Public SRI checksums for mapillary.css and mapillary.js from this pinned distribution.
       const base='https://cdn.jsdelivr.net/npm/mapillary-js@4.1.2/dist/';
       const css=document.createElement('link');
       css.rel='stylesheet';
       css.crossOrigin='anonymous';
-      css.integrity='sha384-IamMZxz60pSNzUk3cW2nl3uYUdpiDoQpLJrBoAAezEE+QaOYCVA9rfi/8Cx0x15T';
+      css.integrity='sha384-IamMZxz60pSNzUk3cW2nl3uYUdpiDoQpLJrBoAAezEE+QaOYCVA9rfi/8Cx0x15T'; // pragma: allowlist secret
       css.href=base+'mapillary.css';
       document.head.appendChild(css);
       script.crossOrigin='anonymous';
-      script.integrity='sha384-1AlAxcgdzKreJ5f2K+t7SW3pEE0ek9u3lUwlZXX+v+FtEk1tWSg6DBVLb3ZKhpB+';
+      script.integrity='sha384-1AlAxcgdzKreJ5f2K+t7SW3pEE0ek9u3lUwlZXX+v+FtEk1tWSg6DBVLb3ZKhpB+'; // pragma: allowlist secret
       script.src=base+'mapillary.js';
       script.onload=async()=>{
         try{
