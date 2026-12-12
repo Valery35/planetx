@@ -369,11 +369,17 @@ License GNU GPL version 3.
 
 ## Panoramas
 
-Right-click a point on Earth and choose **Panoramas**. The Google and
-Yandex links open in your browser without a key. For **Interactive viewer…**,
-select a provider, enter your own Maps JavaScript API key and choose a search
-radius. Click **Open**. Requests may incur charges. The selected provider
+Right-click a point on Earth and choose **Panoramas**. The Google, Yandex and
+Mapillary links open in your browser without a key. On Mapillary, select a
+green dot to view a street photo or panorama. For **Interactive viewer…**,
+select a provider, enter your own JavaScript API key or
+[Mapillary client token](https://www.mapillary.com/dashboard/developers)
+and choose a search radius. Mapillary selects the closest photo returned
+in the search area, which can include regular photos and 360° images. Click **Open**. Requests may incur charges. The selected provider
 receives the point and its key. Use **Forget key** or close the viewer to
-clear it. Restrictions on allowed websites may prevent desktop use.
+clear it. For local Yandex testing, add `localhost` to the JavaScript API key's
+HTTP Referer list. Do not include a scheme or port. The desktop viewer
+serves one page on a temporary loopback port, then closes the listener.
+For web use, allow the actual website domain instead.
 
 The desktop viewer requires Qt WebEngine.

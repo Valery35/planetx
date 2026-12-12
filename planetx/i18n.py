@@ -2421,6 +2421,7 @@ EN = {
         "always visible.",
     "Интерактивный просмотр…": "Interactive viewer…",
     "Для просмотра нужен Qt WebEngine. Откройте панораму по ссылке.": "Qt WebEngine is required. Open the panorama by link.",
+    "Не удалось открыть localhost. Откройте панораму по ссылке.": "Cannot open localhost. Open the panorama by link.",
     "Панорамы": "Panoramas",
     "Яндекс Панорамы": "Yandex Panoramas",
     "Открыть в браузере":

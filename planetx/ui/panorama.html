@@ -14,8 +14,8 @@ input{flex:1;min-width:105px}button{cursor:pointer}button[type=submit]{backgroun
 </style>
 <header><b>360°</b><output id="position"></output><button hidden id="close" type="button">✕</button></header>
 <form autocomplete="off">
-<select id="service" aria-label="API"><option value="google">Google Street View</option><option value="yandex">Яндекс Панорамы</option></select>
-<input type="password" id="key" autocomplete="off" required maxlength="200" placeholder="API key" aria-label="API key">
+<select id="service" aria-label="API"><option value="google">Google Street View</option><option value="yandex">Яндекс Панорамы</option><option value="mapillary">Mapillary</option></select>
+<input type="password" id="key" autocomplete="off" required maxlength="1024" placeholder="API key" aria-label="API key">
 <select id="radius" aria-label="Radius"><option>25</option><option selected>50</option><option>100</option><option>250</option></select>
 <button type="submit"></button><button type="button" id="forget"></button>
 </form>
@@ -34,6 +34,7 @@ const messages={
   error:t('Сервис недоступен. Проверьте сеть, ключ, его ограничения и доступ к API.','Check your connection, API key, its restrictions and API access.'),
   ready:''
 };
+if(ru) service.value='yandex';
 if(!ru) service.options[1].text='Yandex Panoramas';
 for(const opt of $('radius').options){opt.value=opt.text; opt.text+=t(' м',' m')}
 document.querySelector('button[type=submit]').textContent=t('Открыть','Open');
@@ -50,7 +51,14 @@ function reset(){
   frame?.remove();frame=null;
   field.value=keys.get(service.value)||'';
   showPoint(point);
-  $('status').textContent=messages.start;
+  field.placeholder=service.value==='mapillary'?'Client Token':'API key';
+  if(service.value==='mapillary'){
+    $('status').textContent=t('Введите клиентский токен Mapillary. В радиусе поиска могут быть обычные снимки и панорамы.','Enter a Mapillary client token. Results can include photos and panoramas.');
+    return;
+  }
+  const domain=location.hostname || document.referrer && new URL(document.referrer).hostname;
+  $('status').textContent=messages.start+(service.value==='yandex' && domain ?
+    t(' В поле «Ограничение по HTTP Referer» укажите ',' Set HTTP Referer to ')+domain : '');
 }
 service.onchange=reset;
 $('forget').onclick=()=>{keys.delete(service.value);reset()};
@@ -86,6 +94,53 @@ function player(){
         });
       };
       script.src='https://maps.googleapis.com/maps/api/js?loading=async&callback=initPano&language='+(ru?'ru':'en')+'&key='+token;
+    }else if(provider==='mapillary'){
+      const base='https://cdn.jsdelivr.net/npm/mapillary-js@4.1.2/dist/';
+      const css=document.createElement('link');
+      css.rel='stylesheet';
+      css.crossOrigin='anonymous';
+      css.integrity='sha384-IamMZxz60pSNzUk3cW2nl3uYUdpiDoQpLJrBoAAezEE+QaOYCVA9rfi/8Cx0x15T';
+      css.href=base+'mapillary.css';
+      document.head.appendChild(css);
+      script.crossOrigin='anonymous';
+      script.integrity='sha384-1AlAxcgdzKreJ5f2K+t7SW3pEE0ek9u3lUwlZXX+v+FtEk1tWSg6DBVLb3ZKhpB+';
+      script.src=base+'mapillary.js';
+      script.onload=async()=>{
+        try{
+          const rad=Math.PI/180;
+          const dy=radius/111195;
+          const dx=Math.min(180,dy/Math.max(1e-8,Math.cos(lat*rad)));
+          const west=lng-dx,east=lng+dx;
+          const ranges=west<-180?[[west+360,180],[-180,east]]:
+            east>180?[[west,180],[-180,east-360]]:[[west,east]];
+          let best=null, nearest=radius;
+          for(const [a,b] of ranges){
+            const bbox=[a,Math.max(-90,lat-dy),b,Math.min(90,lat+dy)].join(',');
+            const url='https://graph.mapillary.com/images?fields=id,geometry&limit=1000&bbox='+bbox;
+            const result=await fetch(url,{headers:{Authorization:'OAuth '+key},redirect:'error'});
+            if(!result.ok)return fail();
+            const {data}=await result.json();
+            for(const image of data){
+              if(!image.geometry?.coordinates)continue;
+              const [x,y]=image.geometry.coordinates;
+              const h=Math.sin((y-lat)*rad/2)**2+Math.cos(lat*rad)*Math.cos(y*rad)*Math.sin((x-lng)*rad/2)**2;
+              const distance=12742000*Math.asin(Math.sqrt(h));
+              if(distance<=nearest){best=image.id;nearest=distance}
+            }
+          }
+          if(!best)return send('empty');
+          const pano=new mapillary.Viewer({container:view,accessToken:key});
+          const update=async()=>{
+            const [p,heading]=await Promise.all([pano.getPosition(),pano.getBearing()]);
+            send('ready',[p.lat,p.lng],heading);
+          };
+          await pano.moveTo(best);
+          pano.on('position',update);
+          pano.on('bearing',update);
+          window.onresize=()=>pano.resize();
+          await update();
+        }catch{fail()}
+      };
     }else{
       script.onload=()=>ymaps.ready(()=>{
         ymaps.panorama.locate(point,{radius}).then(list=>{

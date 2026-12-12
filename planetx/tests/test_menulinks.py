@@ -20,6 +20,10 @@ class TestPresets(unittest.TestCase):
         url = ml.fill(ml.YANDEX_PANORAMAS, 55.76508, 37.60545, 12)
         self.assertIn("panorama%5Bpoint%5D=37.605450%2C55.765080", url)
 
+    def test_mapillary(self):
+        url = ml.fill(ml.MAPILLARY, 56.8389, 60.6057, 12)
+        self.assertIn("lat=56.838900&lng=60.605700&z=17", url)
+
     def test_presets_are_valid(self):
         for ru, en, template in ml.PRESETS:
             self.assertEqual(ml.check(ru, template), "", ru)

@@ -291,6 +291,8 @@ def panorama_items(window, menu, lat, lon):
         lambda *a: window.open_menu_link(menulinks.STREET_VIEW, lat, lon))
     sub.addAction(tr("Яндекс Панорамы")).triggered.connect(
         lambda *a: window.open_menu_link(menulinks.YANDEX_PANORAMAS, lat, lon))
+    sub.addAction("Mapillary").triggered.connect(
+        lambda *a: window.open_menu_link(menulinks.MAPILLARY, lat, lon))
     from .panorama import show_panorama
     sub.addSeparator()
     sub.addAction(tr("Интерактивный просмотр…")).triggered.connect(

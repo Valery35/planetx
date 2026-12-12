@@ -31,6 +31,8 @@ STREET_VIEW = ("https://www.google.com/maps/@?api=1"
 YANDEX_PANORAMAS = ("https://yandex.com/maps/?ll={lon}%2C{lat}"
                     "&panorama%5Bpoint%5D={lon}%2C{lat}&z=17")
 
+MAPILLARY = "https://www.mapillary.com/app/?lat={lat}&lng={lon}&z=17"
+
 # Готовые сайты окна списка: название по-русски и по-английски, адрес.
 # Адреса - форматы ссылок из описаний сайтов, подстановка проверена
 # шагом menu_links, Google Карты в браузере открыл автор. Просьба
