@@ -224,6 +224,19 @@ class ViewshedDialog(QDialog):
             "обзор. Высота у части зданий условная. Здание уже шага расчёта "
             "может не попасть в расчёт. Только на Земле."))
         self.radio = QCheckBox(tr("Радиовидимость"), self)
+        self.canopy = QCheckBox(tr("Проверить кроны CHMv2"), self)
+        self.canopy.setToolTip(tr(
+            "Только для модели земли без деревьев. Просвет под кроной "
+            "задаётся условно. Затухание сигнала не рассчитывается."))
+        self.canopy.setEnabled(False)
+        self.radio.toggled.connect(self.canopy.setEnabled)
+        self.radio.toggled.connect(
+            lambda on: not on and self.canopy.setChecked(False))
+        self.clearance = QDoubleSpinBox(self)
+        self.clearance.setRange(0, 100)
+        self.clearance.setSuffix(tr(" м"))
+        self.clearance.setEnabled(False)
+        self.canopy.toggled.connect(self.clearance.setEnabled)
         self.frequency = QDoubleSpinBox(self)
         self.frequency.setRange(30.0, 100000.0)
         self.frequency.setDecimals(1)
@@ -247,6 +260,8 @@ class ViewshedDialog(QDialog):
         form.addRow(tr("Радиус"), self.radius)
         form.addRow("", self.buildings)
         form.addRow("", self.radio)
+        form.addRow("", self.canopy)
+        form.addRow(tr("Условный низ кроны"), self.clearance)
         form.addRow(tr("Частота"), self.frequency)
         form.addRow(tr("Длина волны"), self.wavelength)
         buttons = QDialogButtonBox(self)

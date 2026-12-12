@@ -54,6 +54,35 @@ class TestCanopy(unittest.TestCase):
         self.assertIsNone(canopy.crown_mesh(key, values, ground, 1))
         values[0:8, 0:8] = 10
         mesh = canopy.crown_mesh(key, values, ground, 0.5)
-        self.assertEqual(len(mesh.indices), 6)
-        self.assertEqual(mesh.vertices["color"][0, 3], 128)
+        self.assertGreater(len(mesh.indices), 6)
+        self.assertEqual(mesh.vertices["color"][:, 3].max(), 128)
         self.assertEqual(values[0, 0], 10)
+
+    def test_seam(self):
+        left = (16, 65535, 101)
+        right = (16, 0, 101)
+        blocks = {left: np.full((128, 128), 10),
+                  right: np.full((128, 128), 20)}
+        np.testing.assert_equal(canopy.corners(left, blocks)[1:-1, -1],
+                                canopy.corners(right, blocks)[1:-1, 0])
+        self.assertEqual(canopy.corners(left, blocks)[50, -1], 15)
+
+    def test_radio(self):
+        import viewshed
+        land = np.zeros((8, 6))
+        trees = land.copy()
+        trees[:, 2] = 15
+        args = (land, land, 10, 2, 2, 1e9, 5800)
+        clear = viewshed.radio_classes(*args)
+        low = viewshed.radio_classes(*args, trees, 0)
+        high = viewshed.radio_classes(*args, trees, 6)
+        np.testing.assert_equal(high, clear)
+        self.assertTrue((low[:, 2:] == 3).all())
+        self.assertTrue((low[:, :2] == 1).all())
+
+    def test_area(self):
+        keys = canopy.cover(0, 180, 150)
+        self.assertEqual({k[1] for k in keys}, {0, 65535})
+        self.assertFalse(canopy.cover(56, 60, 100000))
+        with self.assertRaises(ValueError):
+            canopy.sample({}, np.array([56]), np.array([60]))

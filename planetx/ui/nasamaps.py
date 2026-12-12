@@ -778,7 +778,13 @@ class NasaMaps(QWidget):
             self._row(key, group, kind)
             self.thumbs[key] = ramp_image(ramp_of(key)) \
                 if kind in ("weather", themes.FIRES) else ramp_image([])
-        self._head("layers", tr("Слои - включаются вместе"))
+        single = ROWS.view_maps("emag")
+        self._head("single", tr("Тематические наложения — одно на выбор"))
+        for key, group in LAYERS:
+            if key in single:
+                self._row(key, group, LAYER)
+                self.thumbs[key] = self._layer_thumb(key)
+        self._head("layers", tr("Другие слои"))
         from .panel import geo_tree
         for n, (title, tip, rows) in enumerate(geo_tree()):
             key = VECTOR + str(n)
@@ -786,6 +792,8 @@ class NasaMaps(QWidget):
             self._row(key, MAP, VECTOR)
             self.thumbs[key] = ramp_image(VECTOR_COLORS[n % 3])
         for key, group in LAYERS:
+            if key in single:
+                continue
             self._row(key, group, LAYER)
             self.thumbs[key] = self._layer_thumb(key)
         for group, title, tip in satellite_group_names():
@@ -1091,8 +1099,8 @@ class NasaMaps(QWidget):
             self._chosen = ""
             self.details.setText(tr(
                 "Флажок показывает карту или слой на глобусе. Строка - "
-                "описание. Карта на глобусе одна, слои включаются "
-                "вместе с ней."))
+                "описание. Выберите одну карту и одно тематическое "
+                "наложение. Кроны в 3D включаются отдельно."))
             self.toggle.setVisible(False)
             self.export.setVisible(False)
             return
@@ -1177,7 +1185,8 @@ class NasaMaps(QWidget):
         if (self._group == themes.GIBS_GROUP or len(text) >= GIBS_SEARCH) \
                 and "gibs" not in self.heads:
             self.globe.load_gibs(self._gibs_arrived)
-        seen = {"maps": False, "layers": False, "bases": False,
+        seen = {"single": False, "maps": False, "layers": False,
+                "bases": False,
                 "gibs": False, "tools": False}
         words = text.split()
         # Раздел левого столбца - все его группы, кроме слоёв каталога
@@ -1202,7 +1211,8 @@ class NasaMaps(QWidget):
                     self._group == SAT_GROUP and key == "satellites")
             item.setHidden(not fits)
             if fits:
-                seen["bases" if kind == BASE
+                seen["single" if key in ROWS.view_maps("emag")
+                     else "bases" if kind == BASE
                      else "layers" if kind in (LAYER, SAT, VECTOR)
                      else "tools" if kind == TOOL
                      else "gibs" if kind == GIBS else "maps"] = True

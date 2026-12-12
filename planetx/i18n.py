@@ -2429,6 +2429,41 @@ EN = {
         "Overview pixel. Zoom in for finer detail.",
     "Высота растительности": "Canopy height",
     "Высота растительности · CHMv2": "Canopy height · CHMv2",
+    "Другие слои":
+        "Other layers",
+    "Тематические наложения — одно на выбор":
+        "Thematic overlays — choose one",
+    "Флажок показывает карту или слой на глобусе. Строка - описание. "
+    "Выберите одну карту и одно тематическое наложение. Кроны в 3D "
+    "включаются отдельно.":
+        "Check to display, select a row for details. Choose one map and "
+        "one thematic overlay. Toggle 3D canopy separately.",
+    "Деревья в 3D в радиусе 150 м":
+        "3D trees within 150 m",
+    "Условные деревья по CHMv2. Стволы не измерены.":
+        "Illustrative CHMv2 trees. Trunk positions are unknown.",
+    "Проверить кроны CHMv2":
+        "Check CHMv2 crowns",
+    "Только для модели земли без деревьев. Просвет под кроной "
+    "задаётся условно. Затухание сигнала не рассчитывается.":
+        "Requires bare terrain. Clearance is an assumption. Signal loss "
+        "is not estimated.",
+    "Условный низ кроны":
+        "Assumed crown base",
+    "Для CHMv2 уменьшите радиус. Предел 100 блоков, широта до 85°.":
+        "Reduce the CHMv2 radius. Limit 100 blocks, latitude up to 85°.",
+    "CHMv2, загружено {done} из {total}":
+        "CHMv2, loaded {done} of {total}",
+    "Нет полных данных CHMv2. Расчёт остановлен.":
+        "Incomplete CHMv2 coverage. Calculation stopped.",
+    "Фиолетовый — возможное пересечение с кронами, низ от {h} м. "
+    "Видимость дана без крон. Нужна модель земли без растительности. "
+    "CHMv2 · WRI / Meta · CC BY 4.0":
+        "Purple indicates potential crown overlap above {h} m. Visibility "
+        "excludes trees. Bare terrain required. CHMv2 · WRI / Meta · CC "
+        "BY 4.0",
+    "Возможно пересечение с кронами CHMv2 от {h} м":
+        "Possible CHMv2 crown overlap above {h} m",
     "Кроны в 3D · CHMv2": "3D canopy · CHMv2",
     "Оценка высоты над землёй по спутниковым снимкам. Приблизьте "
     "глобус до города. Нулевые значения прозрачны. Для просмотра "
@@ -5272,19 +5307,12 @@ EN = {
         "QGIS project",
     "Свернуть или развернуть слои на глобусе.":
         "Collapse or expand the layers on the globe.",
-    "Слои - включаются вместе":
-        "Layers - switched on together",
     "Слои текущего проекта QGIS в порядке карты. Отметка показывает слой на "
     "глобусе, видимость на карте QGIS не меняется. Меню слоя - «⋯» справа или "
     "правая кнопка.":
         "Layers of the current QGIS project in map order. The check shows the "
         "layer on the globe, its visibility on the QGIS map does not change. "
         "The layer menu is the ⋯ on the right or the right button.",
-    "Флажок показывает карту или слой на глобусе. Строка - описание. Карта на "
-    "глобусе одна, слои включаются вместе с ней.":
-        "The check shows a map or a layer on the globe. A row shows its "
-        "description. There is one map on the globe, layers are switched on "
-        "together with it.",
     "прогноз NOAA GFS":
         "NOAA GFS forecast",
     "снег, рудники, ветер":

@@ -42,6 +42,7 @@ TILE = 256  # пикселей тайла высот на сторону
 VISIBLE = (40, 200, 60)
 HIDDEN = (200, 40, 40)
 FRESNEL = (235, 190, 35)
+CANOPY = (161, 83, 227)
 RADIO_STEPS = 120
 LIGHT_MHZ = 299.792458
 
@@ -158,7 +159,7 @@ class Viewshed:
 
     def at(self, lats, lons, radius):
         values = self.classes(lats, lons, radius)
-        return (values == 1) | (values == 2), values != 255
+        return (values > 0) & (values < 255), values != 255
 
 
 def compute(lat, lon, radius_m, cell, heights, observer=2.0, target=0.0,
@@ -192,7 +193,8 @@ def compute(lat, lon, radius_m, cell, heights, observer=2.0, target=0.0,
     return Viewshed(lat, lon, radius_m, step, slope_target >= before)
 
 
-def radio_classes(ground, obstacles, step, eye, target, bend, mhz):
+def radio_classes(ground, obstacles, step, eye, target, bend, mhz,
+                  trees=None, clearance=0.0):
     """0 - закрыта прямая, 1 - свободно 60 % зоны, 2 - зона задета."""
     rays, steps = ground.shape
     distance = step * np.arange(1, steps + 1)
@@ -204,6 +206,10 @@ def radio_classes(ground, obstacles, step, eye, target, bend, mhz):
     blocked = obstacles > ground + target
     blocked[:, 1:] |= end[:, 1:] < before[:, :-1]
     cut = np.zeros_like(blocked)
+    if trees is not None:
+        bottom = ground + clearance - eye - drop
+        crown = ground + trees - eye - drop
+        risk = (trees > clearance) & (target >= clearance) & (target <= trees)
     wave = 0.36 * LIGHT_MHZ / mhz
     angle = 2 * math.pi / rays
     for i, d in enumerate(distance[:-1]):
@@ -223,11 +229,23 @@ def radio_classes(ground, obstacles, step, eye, target, bend, mhz):
             cut[:, i + 1:] |= active & (
                 end[:, i + 1:] * along <
                 roof[:, None] + np.sqrt(np.maximum(squared, 0.0)))
-    return np.where(blocked, 0, np.where(cut, 2, 1)).astype(np.uint8)
+            if trees is not None:
+                low = np.roll(bottom[:, i], offset)[:, None]
+                high = np.roll(crown[:, i], offset)[:, None]
+                center = end[:, i + 1:] * along
+                half = np.sqrt(np.maximum(squared, 0.0))
+                risk[:, i + 1:] |= (active & (high > low)
+                                    & (center + half >= low)
+                                    & (center - half <= high))
+    kind = np.where(blocked, 0, np.where(cut, 2, 1)).astype(np.uint8)
+    if trees is not None:
+        kind[risk & (kind == 1)] = 3
+    return kind
 
 
 def compute_radio(lat, lon, reach, heights, obstacles, observer, target,
-                  mhz, radius=None, refraction=None):
+                  mhz, radius=None, refraction=None, canopy=None,
+                  clearance=0.0):
     """Рельеф задаёт высоты антенн, крыши входят в препятствия."""
     radius = radius or ellipsoid.A
     if refraction is None:
@@ -241,13 +259,21 @@ def compute_radio(lat, lon, reach, heights, obstacles, observer, target,
             np.maximum(ground, np.asarray(obstacles(ys.ravel(), xs.ravel()))
                        .reshape(ys.shape)))
     eye = float(heights(np.array([lat]), np.array([lon]))[0]) + observer
+    trees = None if canopy is None else canopy(ys, xs)
     kind = radio_classes(ground, roof, step, eye, target,
-                         2 * radius / (1.0 - refraction), mhz)
+                         2 * radius / (1.0 - refraction), mhz, trees,
+                         clearance)
+    if canopy is not None:
+        h = canopy(np.array([lat]), np.array([lon]))[0]
+        if h > clearance and clearance <= observer <= h:
+            kind[kind == 1] = 3
     if obstacles is not None:
         at_transmitter = obstacles(np.array([lat]), np.array([lon]))[0]
         if float(at_transmitter) > eye:
             kind.fill(0)
-    return Viewshed(lat, lon, reach, step, kind != 0, kind)
+    result = Viewshed(lat, lon, reach, step, kind != 0, kind)
+    result.clearance = clearance if trees is not None else None
+    return result
 
 
 def raster(result, radius=None):
@@ -273,7 +299,7 @@ def tile_rgba(viewshed, lats, lons, radius):
     прозрачно. RGBA uint8 с премноженной альфой."""
     classes = viewshed.classes(lats, lons, radius)
     out = np.zeros(lats.shape + (4,), dtype=np.uint8)
-    for value, rgb in enumerate((HIDDEN, VISIBLE, FRESNEL)):
+    for value, rgb in enumerate((HIDDEN, VISIBLE, FRESNEL, CANOPY)):
         mask = classes == value
         out[mask, :3] = np.rint(np.array(rgb) * OPACITY)
         out[mask, 3] = round(OPACITY * 255)

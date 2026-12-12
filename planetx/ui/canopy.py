@@ -68,7 +68,7 @@ class CanopyTiles(ThreadTiles):
             return None
         for z in range(canopy.MAX_LEVEL, canopy.MIN_LEVEL - 1, -1):
             key, u, v = watermask.tile_of(lat, lon, z)
-            if key in self.blocks:
+            if self.blocks.get(key) is not None:
                 self.blocks.move_to_end(key)
                 side = canopy.SIDE
                 i = min(side - 1, max(0, int(u * side)))
@@ -107,8 +107,6 @@ class CanopyTool(QObject):
         layer.max_level = canopy.MAX_LEVEL
         layer.min_level = canopy.MIN_LEVEL
         view.set_gibs(LAYER, True, self.tiles)
-        if key == CROWNS:
-            view.crown_builder = self.build
         legend = window.field_legend
         legend.set_field(Scale)
         legend.title = tr("Высота растительности, м")
@@ -119,33 +117,6 @@ class CanopyTool(QObject):
         if self.tiles is not None and self.sender() is self.tiles:
             self.tiles.remember(key, values)
             self.window.view.add_gibs(LAYER, key, levels)
-
-    def build(self, draw):
-        """Сетки только вблизи, по одному блоку в кадр. Карта под ними
-        остаётся на месте, пока загружаются высоты и строится поверхность."""
-        view = self.window.view
-        layer = view.gibs[LAYER]
-        opacity = max(0.0, min(1.0, 1.0 - layer.fade))
-        keys = set()
-        if opacity and layer.shown:
-            keys = {source_key(k, canopy.MAX_LEVEL) for k in draw
-                    if k[0] >= canopy.MAX_LEVEL}
-            keys.intersection_update(layer.textures, self.tiles.blocks)
-            # Удерживаем исходные значения видимых блоков при перелёте.
-            for key in keys:
-                self.tiles.blocks.move_to_end(key)
-        for key in self.built.keys() - keys:
-            view.crowns.set_mesh(key, None)
-            del self.built[key]
-        version = (view.surface_version(), round(opacity, 2))
-        for key in sorted(keys):
-            if self.built.get(key) != version:
-                mesh = canopy.crown_mesh(key, self.tiles.blocks[key],
-                                         view.label_heights, opacity)
-                view.crowns.set_mesh(key, mesh)
-                self.built[key] = version
-                view.update()
-                break
 
     def identify(self, lat, lon, tolerance=0.0):
         from .identify import Group
@@ -185,12 +156,104 @@ class CanopyTool(QObject):
         self.shown_key = None
 
 
+class HeightTiles(CanopyTiles):
+    def work(self, key):
+        url, level, col, row = canopy.location(key)
+        archive = self.archive(url)
+        if archive is None:
+            return None, None
+        return canopy.read(archive, level, col, row), None
+
+
+class CrownsTool(CanopyTool):
+    def __init__(self, window):
+        super().__init__(window)
+        self.center = None
+        self.small = {}
+
+    def local(self, lat, lon):
+        self.window.set_extra(CROWNS, True)
+        self.center = (lat, lon)
+        self.window.view.fly_pose(lat, lon, 360, 0, 52)
+
+    def turn(self, key, on):
+        self.close()
+        if on and self.window.planet.earth:
+            self.shown_key = key
+            self.tiles = HeightTiles(self)
+            self.tiles.loaded.connect(self._loaded)
+            self.window.view.crown_builder = self.build
+        self.window.view.update()
+        return True
+
+    def _loaded(self, key, values, levels):
+        if self.tiles is not None and self.sender() is self.tiles:
+            if values is None:
+                self.tiles.blocks[key] = None
+                if len(self.tiles.blocks) > 320:
+                    self.tiles.blocks.popitem(last=False)
+            else:
+                self.tiles.remember(key, values)
+                self.small[key] = canopy.maxima(values)
+            self.window.view.update()
+
+    def build(self, draw):
+        view = self.window.view
+        level = canopy.MAX_LEVEL
+        keys = {source_key(k, level) for k in draw if k[0] >= level}
+        if self.center:
+            keys &= canopy.cover(*self.center, 150)
+        blocks = self.tiles.blocks
+        self.tiles.retain(keys)
+        self.tiles.want_many((k, 0) for k in sorted(keys) if k not in blocks)
+        for k in keys.intersection(blocks):
+            blocks.move_to_end(k)
+        for k in self.small.keys() - blocks.keys():
+            del self.small[k]
+        keys.intersection_update(self.small)
+        for key in self.built.keys() - keys:
+            view.crowns.set_mesh(key, None)
+            del self.built[key]
+        surface = view.surface_version()
+        for key in sorted(keys):
+            _, x, y = key
+            neighbours = tuple(
+                (level, (x + dx) % (1 << level), y + dy) in self.small
+                for dx in (-1, 0, 1) for dy in (-1, 0, 1))
+            version = (surface, neighbours, self.center)
+            if self.built.get(key) == version:
+                continue
+            if self.center:
+                mesh = canopy.trees(key, blocks[key], view.label_heights,
+                                    self.center)
+            else:
+                mesh = canopy.crown_mesh(key, blocks[key], view.label_heights,
+                                         1, self.small)
+            view.crowns.set_mesh(key, mesh)
+            self.built[key] = version
+            view.update()
+            break
+
+    def identify(self, lat, lon, tolerance=0.0):
+        if self.window.extras.get(MAP):
+            return []
+        return super().identify(lat, lon, tolerance)
+
+    def close(self):
+        self.center = None
+        self.small.clear()
+        super().close()
+
+
 def row(key, names, after):
-    return Row(key, "life", names, CanopyTool, source=canopy.SOURCE,
+    tool = CrownsTool if key == CROWNS else CanopyTool
+    layer = LAYER if key == MAP else None
+    return Row(key, "life", names, tool, source=canopy.SOURCE,
                colors=tuple(color for _, color in canopy.STOPS[1::2]),
                words=("CHMv2", "лес", "кроны", "деревья", "canopy height",
-                      "vegetation", "forest"), fades=(LAYER,),
-               view_map=LAYER, after=after)
+                      "vegetation", "forest"),
+               fades=(LAYER,) if layer else (),
+               view_map=layer, after=after)
 
 
 ROWS = (

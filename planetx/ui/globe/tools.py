@@ -440,12 +440,28 @@ class ToolsMixin:
             return
         lat, lon = dialog.point
         mhz = dialog.frequency.value() if dialog.radio.isChecked() else None
+        trees = None
+        if mhz and dialog.canopy.isChecked():
+            from ..canopy import HeightTiles, canopy
+            area = canopy.cover(lat, lon, radius_m)
+            if not area:
+                dialog.status.setText(tr(
+                    "Для CHMv2 уменьшите радиус. Предел 100 блоков, "
+                    "широта до 85°."))
+                return
+            trees = HeightTiles(self)
+            trees.loaded.connect(
+                lambda k, a, _: trees.remember(k, a))
+            trees.expected = len(area)
+            trees.want_many((k, 0) for k in area)
         cell = radius_m / (viewshed.RADIO_STEPS if mhz else viewshed.STEPS)
         _, keys = viewshed.height_tiles(lat, lon, radius_m, cell,
                                         ellipsoid.A,
                                         self.view.store.max_level)
         self._stop_roofs(self.viewshed_job)
-        self.viewshed_job = {"lat": lat, "lon": lon, "radius": radius_m,
+        self.viewshed_job = {"trees": trees,
+                             "clearance": dialog.clearance.value(),
+                             "lat": lat, "lon": lon, "radius": radius_m,
                              "cell": cell, "observer": observer,
                              "target": target, "keys": keys, "mhz": mhz,
                              "started": time.monotonic(),
@@ -480,6 +496,18 @@ class ToolsMixin:
                 done=len(job["keys"]) - len(missing),
                 total=len(job["keys"])))
             return
+        trees = job.get("trees")
+        if trees is not None:
+            if trees.busy() and waited < 90:
+                self.viewshed_dialog.status.setText(tr(
+                    "CHMv2, загружено {done} из {total}",
+                    done=len(trees.blocks), total=trees.expected))
+                return
+            if len(trees.blocks) != trees.expected:
+                self._stop_viewshed()
+                self.viewshed_dialog.status.setText(tr(
+                    "Нет полных данных CHMv2. Расчёт остановлен."))
+                return
         roofs = job["roofs"]
         if self._roofs_wait(roofs, waited, self.viewshed_timer,
                             self.viewshed_dialog):
@@ -491,10 +519,19 @@ class ToolsMixin:
         heights = self._surface_heights if roofs is None \
             else roofs.heights(self._surface_heights)
         if job["mhz"]:
+            sample = None
+            if trees is not None:
+                from ...core import canopy
+                trees.abort()
+                trees.deleteLater()
+
+                def sample(ys, xs):
+                    return canopy.sample(trees.blocks, ys, xs)
             result = viewshed.compute_radio(
                 job["lat"], job["lon"], job["radius"], self._surface_heights,
                 None if roofs is None else heights, job["observer"],
-                job["target"], job["mhz"])
+                job["target"], job["mhz"], canopy=sample,
+                clearance=job["clearance"])
         else:
             result = viewshed.compute(job["lat"], job["lon"], job["radius"],
                                       job["cell"], heights,
@@ -510,6 +547,12 @@ class ToolsMixin:
         if missing:
             text += " " + tr("Загружены не все высоты, расчёт шёл "
                              "по менее подробным.")
+        if trees is not None:
+            text += " " + tr(
+                "Фиолетовый — возможное пересечение с кронами, низ "
+                "от {h} м. Видимость дана без крон. Нужна модель земли "
+                "без растительности. CHMv2 · WRI / Meta · CC BY 4.0",
+                h=job["clearance"])
         text += self._roofs_text(roofs)
         self.viewshed_dialog.status.setText(text + " " + built_text())
         self.viewshed_dialog.ok.setEnabled(True)
@@ -569,6 +612,10 @@ class ToolsMixin:
             if radio:
                 classes.append((2, viewshed.FRESNEL,
                                 tr("Зона Френеля задета")))
+            if getattr(result, "clearance", None) is not None:
+                classes.append((3, viewshed.CANOPY, tr(
+                    "Возможно пересечение с кронами CHMv2 от {h} м",
+                    h=result.clearance)))
             if write_lat_lon(path, data, north, west, dlat, dlon,
                              byte=True):
                 scale = math.cos(math.radians(result.lat))
@@ -662,6 +709,10 @@ class ToolsMixin:
         return text
 
     def _stop_roofs(self, job):
+        if job is not None and job.get("trees") is not None:
+            trees = job.pop("trees")
+            trees.abort()
+            trees.deleteLater()
         if job is not None and job.get("roofs") is not None:
             job["roofs"].stop()
 

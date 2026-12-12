@@ -201,6 +201,9 @@ def relief_items(window, menu, lat, lon):
          tr("Что видно из точки в круге заданного радиуса."),
          lambda *a: window.viewshed_here(lat, lon))]
     if window.planet.earth:
+        items.append((tr("Деревья в 3D в радиусе 150 м"),
+                      tr("Условные деревья по CHMv2. Стволы не измерены."),
+                      lambda *a: window.row_tool("chmv2_3d").local(lat, lon)))
         items.append((tr("Радиовидимость…"),
                       tr("Просвет зоны Френеля с учётом рельефа и зданий."),
                       lambda *a: window.viewshed_here(lat, lon, radio=True)))
