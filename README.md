@@ -366,3 +366,14 @@ the author of QGIS plugins for loading satellite images.
 
 Developed with the support of Inform++ LLC (https://www.informpp.ru/).
 License GNU GPL version 3.
+
+## Panoramas
+
+Right-click a point on Earth and choose **Panoramas**. The Google and
+Yandex links open in your browser without a key. For **Interactive viewer…**,
+select a provider, enter your own Maps JavaScript API key and choose a search
+radius. Click **Open**. Requests may incur charges. The selected provider
+receives the point and its key. Use **Forget key** or close the viewer to
+clear it. Restrictions on allowed websites may prevent desktop use.
+
+The desktop viewer requires Qt WebEngine.

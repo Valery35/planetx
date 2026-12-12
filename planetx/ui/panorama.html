@@ -1,0 +1,132 @@
+<!doctype html>
+<!-- PlanetX Lite. Copyright (C) 2026 ООО «Информ++». SPDX-License-Identifier: Apache-2.0 -->
+<html lang="__LANG__"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PlanetX · 360°</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#eaf3fa;background:#122235;font:14px system-ui;display:flex;flex-direction:column;height:100vh}
+form,header{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 12px}
+header{background:#1b334d;font-variant-numeric:tabular-nums}
+input,button,select{font:inherit;border:1px solid #536e88;border-radius:6px;padding:7px;background:#203952;color:inherit;min-width:0}
+input{flex:1;min-width:105px}button{cursor:pointer}button[type=submit]{background:#86e2cf;color:#102334;font-weight:bold}
+#status{padding:0 12px 10px;color:#c1d9e7}iframe{flex:1;width:100%;border:0;min-height:180px}
+#close{margin-left:auto}output{user-select:all}
+</style>
+<header><b>360°</b><output id="position"></output><button hidden id="close" type="button">✕</button></header>
+<form autocomplete="off">
+<select id="service" aria-label="API"><option value="google">Google Street View</option><option value="yandex">Яндекс Панорамы</option></select>
+<input type="password" id="key" autocomplete="off" required maxlength="200" placeholder="API key" aria-label="API key">
+<select id="radius" aria-label="Radius"><option>25</option><option selected>50</option><option>100</option><option>250</option></select>
+<button type="submit"></button><button type="button" id="forget"></button>
+</form>
+<div role="status" id="status"></div>
+<script>
+'use strict';
+(()=>{
+const $=id=>document.getElementById(id);
+const ru=document.documentElement.lang==='ru', t=(a,b)=>ru?a:b;
+const service=$('service'), field=$('key'), keys=new Map();
+let point=[__LAT__,__LON__], frame, timer;
+const messages={
+  start:t('Введите свой API-ключ. Он действует до закрытия окна. Возможна плата по тарифу сервиса.','Enter your API key for this session. Provider fees may apply.'),
+  loading:t('Ищем панораму…','Searching…'),
+  empty:t('В заданном радиусе панорам нет. Попробуйте увеличить радиус.','No panorama nearby. Try a larger radius.'),
+  error:t('Сервис недоступен. Проверьте сеть, ключ, его ограничения и доступ к API.','Check your connection, API key, its restrictions and API access.'),
+  ready:''
+};
+if(!ru) service.options[1].text='Yandex Panoramas';
+for(const opt of $('radius').options){opt.value=opt.text; opt.text+=t(' м',' m')}
+document.querySelector('button[type=submit]').textContent=t('Открыть','Open');
+$('forget').textContent=t('Забыть ключ','Forget key');
+if(window.frameElement?.id==='planetx-pano'){
+  $('close').hidden=false;
+  $('close').onclick=()=>window.frameElement.remove();
+}
+function showPoint([lat,lon],heading){
+  $('position').textContent=lat.toFixed(6)+', '+lon.toFixed(6)+(Number.isFinite(heading)?'   ↗ '+Math.round(heading)+'°':'');
+}
+function reset(){
+  clearTimeout(timer);
+  frame?.remove();frame=null;
+  field.value=keys.get(service.value)||'';
+  showPoint(point);
+  $('status').textContent=messages.start;
+}
+service.onchange=reset;
+$('forget').onclick=()=>{keys.delete(service.value);reset()};
+reset();
+// Каждый поставщик получает только собственный ключ в отдельном документе.
+function player(){
+  const view=document.getElementById('view');
+  const send=(state,pos,heading)=>parent.postMessage({state,pos,heading},'*');
+  const fail=()=>send('error');
+  window.addEventListener('message',event=>{
+    if(event.source!==parent)return;
+    const {provider,point,key,radius,ru}=event.data;
+    const [lat,lng]=point;
+    const script=document.createElement('script');
+    script.onerror=fail;
+    const token=encodeURIComponent(key);
+    if(provider==='google'){
+      window.gm_authFailure=fail;
+      window.initPano=()=>{
+        const maps=google.maps;
+        new maps.StreetViewService().getPanorama({location:{lat,lng},radius,preference:maps.StreetViewPreference.NEAREST},(data,status)=>{
+          if(status==='ZERO_RESULTS')return send('empty');
+          if(status!=='OK'||!data?.location)return fail();
+          const pano=new maps.StreetViewPanorama(view,{pano:data.location.pano,visible:true});
+          const update=()=>{
+            const p=pano.getPosition();
+            if(p)send('ready',[p.lat(),p.lng()],pano.getPov().heading);
+          };
+          pano.addListener('position_changed',update);
+          pano.addListener('pov_changed',update);
+          pano.addListener('status_changed',()=>pano.getStatus()==='OK'?update():fail());
+          update();
+        });
+      };
+      script.src='https://maps.googleapis.com/maps/api/js?loading=async&callback=initPano&language='+(ru?'ru':'en')+'&key='+token;
+    }else{
+      script.onload=()=>ymaps.ready(()=>{
+        ymaps.panorama.locate(point,{radius}).then(list=>{
+          if(!list.length)return send('empty');
+          const pano=new ymaps.panorama.Player(view,list[0]);
+          const update=()=>send('ready',pano.getPanorama().getPosition().slice(0,2),pano.getDirection()[0]);
+          pano.events.add(['panoramachange','directionchange'],update);
+          window.onresize=()=>pano.fitToViewport?.();
+          update();
+        },fail);
+      },fail);
+      script.src='https://api-maps.yandex.ru/2.1/?lang='+(ru?'ru_RU':'en_US')+'&apikey='+token;
+    }
+    document.head.appendChild(script);
+  },{once:true});
+}
+function openView(){
+  const key=field.value.trim();
+  if(!key)return;
+  keys.set(service.value,key);
+  reset();
+  $('status').textContent=messages.loading;
+  frame=document.createElement('iframe');
+  frame.title=service.selectedOptions[0].text;
+  // SDK Google обращается к родительскому окну при инициализации.
+  frame.allowFullscreen=true;
+  const config={provider:service.value,key,radius:Number($('radius').value),point,ru};
+  frame.addEventListener('load',e=>e.target.contentWindow?.postMessage(config,'*'),{once:true});
+  frame.srcdoc='<!doctype html><body style="margin:0"><div id="view" style="height:100vh"></div><script>('+player.toString()+')()<\/script>';
+  document.body.appendChild(frame);
+  timer=setTimeout(()=>{$('status').textContent=messages.error},25000);
+}
+document.forms[0].onsubmit=e=>{e.preventDefault();openView()};
+window.addEventListener('message',e=>{
+  if(!frame||e.source!==frame.contentWindow||!e.data)return;
+  const {state,pos,heading}=e.data;
+  if(!['ready','empty','error'].includes(state))return;
+  clearTimeout(timer);
+  $('status').textContent=messages[state];
+  if(state==='ready'&&Array.isArray(pos)&&pos.length===2&&pos.every(Number.isFinite))showPoint(pos,heading);
+});
+window.movePanorama=(lat,lon)=>{point=[lat,lon];reset();if(field.value)openView()};
+})();
+</script></html>

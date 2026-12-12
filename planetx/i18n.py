@@ -2419,6 +2419,8 @@ EN = {
         "The placemark is visible only while the eye is closer than this "
         "distance, as Region in KML. For a folder - all its placemarks. 0 - "
         "always visible.",
+    "Интерактивный просмотр…": "Interactive viewer…",
+    "Для просмотра нужен Qt WebEngine. Откройте панораму по ссылке.": "Qt WebEngine is required. Open the panorama by link.",
     "Панорамы": "Panoramas",
     "Яндекс Панорамы": "Yandex Panoramas",
     "Открыть в браузере":
