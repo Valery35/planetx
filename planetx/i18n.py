@@ -2438,8 +2438,26 @@ EN = {
     "включаются отдельно.":
         "Check to display, select a row for details. Choose one map and "
         "one thematic overlay. Toggle 3D canopy separately.",
-    "Деревья в 3D в радиусе 150 м":
-        "3D trees within 150 m",
+    "Деревья в 3D…":
+        "3D trees…",
+    "Прямоугольник":
+        "Rectangle",
+    "Ширина с запада на восток":
+        "East–west width",
+    "Длина с юга на север":
+        "North–south length",
+    "Форма кроны":
+        "Crown shape",
+    "Округлая":
+        "Rounded",
+    "Коническая":
+        "Conical",
+    "Ширина кроны, % от расчётной":
+        "Crown width, % of estimate",
+    "Деревья ниже заданного просвета или равные ему пропускаются.":
+        "Trees at or below the assumed crown base are skipped.",
+    "Уменьшите участок или выберите точку ближе к экватору.":
+        "Reduce the site or move closer to the equator.",
     "Условные деревья по CHMv2. Стволы не измерены.":
         "Illustrative CHMv2 trees. Trunk positions are unknown.",
     "Кроны до 150 м от узла считаются непрозрачными от {h} м. "

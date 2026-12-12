@@ -4,6 +4,8 @@
 """CHMv2. Файл AWS соответствует квадрату XYZ уровня 10.
 Внутри него 64 × 64 блока по 512 пикселей и шесть обзоров.
 """
+from typing import NamedTuple
+
 import numpy as np
 
 if __package__:
@@ -148,10 +150,21 @@ def crown_mesh(key, values, ground, opacity, blocks=None):
                              key=key)
 
 
-def trees(key, values, ground, center):
-    """Условные стволы и кроны у максимумов ячеек внутри круга."""
+class TreeSite(NamedTuple):
+    lat: float
+    lon: float
+    reach: float = 150
+    width: float = 0
+    length: float = 0
+    low: float = 2
+    cone: bool = False
+    scale: float = 1
+
+
+def trees(key, values, ground, site):
+    """Условные стволы и кроны у максимумов ячеек на участке."""
     z, x, y = key
-    lat, lon = center
+    lat, lon = site.lat, site.lon
     n = 1 << z
     size = 8
     count = SIDE // size
@@ -166,21 +179,31 @@ def trees(key, values, ground, center):
     ys = tiling.lat_of_row((y + v) / n)
     scale = np.cos(np.radians(lat))
     dx = ((xs - lon + 180) % 360 - 180) * scale
-    ok = np.hypot(dx, ys - lat) * 111320 <= 150
+    if site.width:
+        ok = ((np.abs(dx) * 111320 <= site.width / 2) &
+              (np.abs(ys - lat) * 111320 <= site.length / 2))
+    else:
+        ok = np.hypot(dx, ys - lat) * 111320 <= site.reach
+    ok &= h[j, i] > site.low
     if not ok.any():
         return None
     ys, xs, height = ys[ok], xs[ok], h[j, i][ok].astype(float)
     base = ground(ys, xs)
     width = np.minimum(height * 0.22, 3.5 * 611.5 * scale / count / 8)
+    width *= site.scale
     angle = np.linspace(0, 2 * np.pi, 9)
     parts = []
+    crown = ([0, 1, 0], [0, 0.06, 1]) if site.cone else (
+        [0, 0.8, 1, 0.7, 0], [0, 0.18, 0.48, 0.84, 1])
     for radii, levels, trunk in (
-            ([0.09, 0.06], [0, 0.62], True),
-            ([0, 0.8, 1, 0.7, 0], [0.38, 0.49, 0.68, 0.9, 1], False)):
+            ([0.09, 0.06], [0, 0.38], True), (*crown, False)):
         r = width[:, None, None] * np.array(radii)[None, :, None]
         dy = r * np.sin(angle) / 111320
         dx = r * np.cos(angle) / (111320 * scale)
-        alt = base[:, None] + height[:, None] * np.array(levels)
+        alt = (base[:, None] + site.low +
+               (height[:, None] - site.low) * np.array(levels))
+        if trunk:
+            alt[:, 0] = base
         pos = subsurface.ecef(
             (ys[:, None, None] + dy).ravel(),
             (xs[:, None, None] + dx).ravel(),

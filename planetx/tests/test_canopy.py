@@ -14,6 +14,31 @@ import canopy  # noqa: E402
 
 
 class TestCanopy(unittest.TestCase):
+    def test_tree_site(self):
+        site = canopy.TreeSite(56.845, 60.614)
+        self.assertEqual(site.reach, 150)
+        data = np.full((512, 512), 10, np.uint8)
+        key = (16, 43802, 20129)
+        points = []
+
+        def ground(y, x):
+            points.append((y, x))
+            return np.zeros_like(y)
+
+        self.assertIsNotNone(canopy.trees(key, data, ground, site))
+        y, x = points[-1]
+        scale = np.cos(np.radians(site.lat))
+        self.assertLessEqual(np.hypot(y - site.lat,
+                                      (x - site.lon) * scale).max() * 111320,
+                             150)
+        rect = site._replace(width=60, length=100, low=6, cone=True)
+        self.assertIsNotNone(canopy.trees(key, data, ground, rect))
+        y, x = points[-1]
+        self.assertLessEqual(abs(y - site.lat).max() * 111320, 50)
+        self.assertLessEqual(abs(x - site.lon).max() * scale * 111320, 30)
+        high = rect._replace(low=10)
+        self.assertIsNone(canopy.trees(key, data, ground, high))
+
     def test_ekaterinburg(self):
         for z in range(12, 17):
             x, y = canopy.tiling.lonlat_to_tile(56.845, 60.614, z)

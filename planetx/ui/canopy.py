@@ -244,6 +244,85 @@ def sun_note(job):
         "CHMv2 · WRI / Meta · CC BY 4.0", h=job["clearance"])
 
 
+def tree_dialog(window, lat, lon):
+    from qgis.PyQt.QtWidgets import (QComboBox, QDialog, QDoubleSpinBox,
+                                     QFormLayout, QHBoxLayout, QLabel,
+                                     QPushButton, QVBoxLayout)
+    dialog = QDialog(window)
+    dialog.setWindowTitle(tr("Деревья в 3D…"))
+    layout = QVBoxLayout(dialog)
+    layout.addWidget(QLabel(f"{lat:.5f}°, {lon:.5f}° · CHMv2"))
+    form = QFormLayout()
+    layout.addLayout(form)
+
+    def number(title, value, low, high, suffix, decimals=0):
+        box = QDoubleSpinBox()
+        box.setDecimals(decimals)
+        box.setRange(low, high)
+        box.setValue(value)
+        box.setSuffix(suffix)
+        form.addRow(title, box)
+        return box
+
+    shape = QComboBox()
+    shape.addItems([tr("Круг"), tr("Прямоугольник")])
+    form.addRow(tr("Участок"), shape)
+    unit = tr(" м")
+    radius = number(tr("Радиус"), 150, 10, 1000, unit)
+    width = number(tr("Ширина с запада на восток"), 300, 20, 2000, unit)
+    length = number(tr("Длина с юга на север"), 300, 20, 2000, unit)
+    crown = QComboBox()
+    crown.addItems([tr("Округлая"), tr("Коническая")])
+    form.addRow(tr("Форма кроны"), crown)
+    low = number(tr("Условный низ кроны"), 2, 0, 100, unit, 1)
+    scale = number(tr("Ширина кроны, % от расчётной"), 100, 25, 200, " %")
+    note = QLabel(tr("Деревья ниже заданного просвета или равные ему "
+                      "пропускаются."))
+    note.setWordWrap(True)
+    layout.addWidget(note)
+    warning = QLabel(tr("Уменьшите участок или выберите точку ближе "
+                         "к экватору."))
+    warning.setWordWrap(True)
+    layout.addWidget(warning)
+    buttons = QHBoxLayout()
+    layout.addLayout(buttons)
+    buttons.addStretch()
+    build = QPushButton(tr("Построить"))
+    build.setDefault(True)
+    cancel = QPushButton(tr("Отмена"))
+    buttons.addWidget(build)
+    buttons.addWidget(cancel)
+    build.clicked.connect(dialog.accept)
+    cancel.clicked.connect(dialog.reject)
+
+    def site():
+        rect = bool(shape.currentIndex())
+        reach = (max(width.value(), length.value()) / 2
+                 if rect else radius.value())
+        return canopy.TreeSite(lat, lon, reach, width.value() if rect else 0,
+                               length.value() if rect else 0, low.value(),
+                               bool(crown.currentIndex()), scale.value() / 100)
+
+    def update():
+        for box in (width, length, radius):
+            show = bool(shape.currentIndex()) == (box is not radius)
+            form.labelForField(box).setVisible(show)
+            box.setVisible(show)
+        valid = bool(canopy.cover(lat, lon, site().reach))
+        build.setEnabled(valid)
+        warning.setVisible(not valid)
+
+    shape.currentIndexChanged.connect(update)
+    for box in (radius, width, length):
+        box.valueChanged.connect(update)
+    update()
+    dialog.setMinimumWidth(390)
+    try:
+        return site() if dialog.exec() else None
+    finally:
+        dialog.deleteLater()
+
+
 class CrownsTool(CanopyTool):
     def __init__(self, window):
         super().__init__(window)
@@ -251,9 +330,14 @@ class CrownsTool(CanopyTool):
         self.small = {}
 
     def local(self, lat, lon):
+        site = tree_dialog(self.window, lat, lon)
+        if site is None:
+            return
         self.window.set_extra(CROWNS, True)
-        self.center = (lat, lon)
-        self.window.view.fly_pose(lat, lon, 360, 0, 52)
+        self.center = site
+        distance = max(80, site.reach * 2.4)
+        self.window.view.fly_pose(lat, lon, distance, 0, 52)
+        self.window.view.update()
 
     def turn(self, key, on):
         self.close()
@@ -281,7 +365,8 @@ class CrownsTool(CanopyTool):
         level = canopy.MAX_LEVEL
         keys = {source_key(k, level) for k in draw if k[0] >= level}
         if self.center:
-            keys &= canopy.cover(*self.center, 150)
+            site = self.center
+            keys &= canopy.cover(site.lat, site.lon, site.reach)
         blocks = self.tiles.blocks
         self.tiles.retain(keys)
         self.tiles.want_many((k, 0) for k in sorted(keys) if k not in blocks)
