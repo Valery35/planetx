@@ -8,9 +8,11 @@ from typing import NamedTuple
 
 import numpy as np
 
-if __package__:
+try:
     from . import basemap, cog, subsurface, tiling
-else:
+except ImportError:
+    if __package__:
+        raise
     import basemap
     import cog
     import subsurface
