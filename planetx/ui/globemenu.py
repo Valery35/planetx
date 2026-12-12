@@ -13,7 +13,7 @@ from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtGui import QCursor
 from qgis.PyQt.QtWidgets import QApplication, QMenu
 
-from ..core import editing, flightsim, sheets
+from ..core import editing, flightsim, menulinks, sheets
 from ..core.ellipsoid import geodetic_to_ecef
 from ..core.features import has_alts
 from ..i18n import tr
@@ -172,6 +172,7 @@ def show(window, px, py):
                         lambda *a: window.contour_export.view_contours())
         if window.planet.earth:
             menu.addSeparator()
+            panorama_items(window, menu, lat, lon)
             link_items(window, menu, lat, lon)
             if not drawing:
                 sheet_items(window, menu, lat, lon)
@@ -280,6 +281,16 @@ def sheet_items(window, menu, lat, lon):
     sub.addSeparator()
     sub.addAction(tr("Все номера в окне…")).triggered.connect(
         lambda *a: window.sheets_here(lat, lon))
+    return sub
+
+
+def panorama_items(window, menu, lat, lon):
+    """Открыть панораму у точки под курсором в браузере."""
+    sub = menu.addMenu(tr("Панорамы"))
+    sub.addAction("Google Street View").triggered.connect(
+        lambda *a: window.open_menu_link(menulinks.STREET_VIEW, lat, lon))
+    sub.addAction(tr("Яндекс Панорамы")).triggered.connect(
+        lambda *a: window.open_menu_link(menulinks.YANDEX_PANORAMAS, lat, lon))
     return sub
 
 

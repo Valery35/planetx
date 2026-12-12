@@ -14,6 +14,12 @@ import menulinks as ml  # noqa: E402
 
 class TestPresets(unittest.TestCase):
 
+    def test_panorama_coordinates(self):
+        url = ml.fill(ml.STREET_VIEW, 40.758, -73.9855, 12)
+        self.assertIn("map_action=pano&viewpoint=40.758000,-73.985500", url)
+        url = ml.fill(ml.YANDEX_PANORAMAS, 55.76508, 37.60545, 12)
+        self.assertIn("panorama%5Bpoint%5D=37.605450%2C55.765080", url)
+
     def test_presets_are_valid(self):
         for ru, en, template in ml.PRESETS:
             self.assertEqual(ml.check(ru, template), "", ru)

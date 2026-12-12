@@ -25,6 +25,12 @@ EXAMPLE = ("Windy", "https://embed.windy.com/embed.html?type=map"
            "&lat={lat}&lon={lon}&detailLat={lat}&detailLon={lon}"
            "&detail=true")
 
+# Google принимает широту первой, Яндекс — долготу.
+STREET_VIEW = ("https://www.google.com/maps/@?api=1"
+               "&map_action=pano&viewpoint={lat},{lon}")
+YANDEX_PANORAMAS = ("https://yandex.com/maps/?ll={lon}%2C{lat}"
+                    "&panorama%5Bpoint%5D={lon}%2C{lat}&z=17")
+
 # Готовые сайты окна списка: название по-русски и по-английски, адрес.
 # Адреса - форматы ссылок из описаний сайтов, подстановка проверена
 # шагом menu_links, Google Карты в браузере открыл автор. Просьба

@@ -2419,6 +2419,8 @@ EN = {
         "The placemark is visible only while the eye is closer than this "
         "distance, as Region in KML. For a folder - all its placemarks. 0 - "
         "always visible.",
+    "Панорамы": "Panoramas",
+    "Яндекс Панорамы": "Yandex Panoramas",
     "Открыть в браузере":
         "Open in browser",
     "Добавить или изменить сайты…":
