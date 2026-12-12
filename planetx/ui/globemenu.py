@@ -198,15 +198,12 @@ def relief_items(window, menu, lat, lon):
             "сводка, растры и вершины с ямами."),
          lambda *a: window.relief.relief_here(lat, lon)),
         (tr("Видимость…"),
-         tr("Что видно из точки в круге заданного радиуса."),
+         tr("Видимость и радиовидимость в круге или многоугольнике."),
          lambda *a: window.viewshed_here(lat, lon))]
     if window.planet.earth:
         items.append((tr("Деревья в 3D…"),
                       tr("Условные деревья по CHMv2. Стволы не измерены."),
                       lambda *a: window.row_tool("chmv2_3d").local(lat, lon)))
-        items.append((tr("Радиовидимость…"),
-                      tr("Просвет зоны Френеля с учётом рельефа и зданий."),
-                      lambda *a: window.viewshed_here(lat, lon, radio=True)))
         items.append((tr("Инсоляция…"),
                       tr("Часы прямого солнца в сутки вокруг точки."),
                       lambda *a: window.insolation_here(lat, lon)))

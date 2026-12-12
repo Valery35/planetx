@@ -3556,6 +3556,10 @@ EN = {
     "Линия": "Line",
     "Путь": "Path",
     "Многоугольник": "Polygon",
+    "Участок дальше 100 км от точки.": "Site beyond 100 km from point.",
+    "В участке нет узлов.": "No grid points in the area.",
+    "Видно {share} площади участка. Шаг расчёта {step} м.":
+        "{share} of the site is visible. Grid step: {step} m.",
     "Круг": "Circle",
     "3D-путь": "3D path",
     "3D-многоугольник": "3D polygon",
@@ -4030,9 +4034,6 @@ EN = {
     "Высота наблюдателя": "Observer height",
     "Высота цели": "Target height",
     "Построить": "Build",
-    "Видно {share} площади круга. Шаг расчёта {step} м.":
-        "{share} of the circle area is visible. The computation step is "
-        "{step} m.",
     "Для этого тела высот нет.": "This body has no heights.",
     "Загрузка высот: {done} из {total}": "Loading heights: {done} of {total}",
     "Загружены не все высоты, расчёт шёл "
@@ -5976,9 +5977,8 @@ EN = {
     "растры и вершины с ямами.":
         "Slope and aspect of the square around the point from the "
         "heights, a summary, rasters, peaks and pits.",
-    "Что видно из точки в круге заданного радиуса.":
-        "What is visible from the point within a circle of the given "
-        "radius.",
+    "Видимость и радиовидимость в круге или многоугольнике.":
+        "Visibility and radio visibility in a circle or polygon.",
     "Часы прямого солнца в сутки вокруг точки.":
         "Hours of direct sun per day around the point.",
     "север": "north",
@@ -7555,9 +7555,6 @@ EN = {
     "Центр": "Administrative centre",
 
     "Радиовидимость": "Radio visibility",
-    "Радиовидимость…": "Radio visibility…",
-    "Просвет зоны Френеля с учётом рельефа и зданий.":
-        "Fresnel clearance with terrain and buildings.",
     "Радиовидимость {time}": "Radio visibility {time}",
     " МГц": " MHz",
     "Частота": "Frequency",

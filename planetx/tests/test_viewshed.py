@@ -59,6 +59,16 @@ class TestViewshed(unittest.TestCase):
         self.assertTrue(result.at(west[0].ravel(), west[1].ravel(),
                                   R)[0][0])
 
+    def test_polygon_beyond_wall(self):
+        v = vs.compute(LAT, LON, 5000., 20., wall, target=2.)
+        ring = [(45., 10.035), (45.005, 10.04), (44.995, 10.04)]
+        self.assertTrue(v.clip(ring))
+        self.assertEqual(v.share, 0)
+        data = vs.raster(v)[-1]
+        self.assertEqual(set(np.unique(data)), {0, 255})
+        self.assertEqual(v.classes(np.array([LAT]), np.array([LON]), R)[0],
+                         255)
+
     def test_mast_sees_over_wall(self):
         result = vs.compute(LAT, LON, 5000.0, 20.0, wall, observer=300.0)
         lat, lon = vs.destinations(LAT, LON, np.array([[90.0]]),

@@ -426,6 +426,7 @@ class ToolsMixin:
         dialog.point = (lat, lon)
         dialog.canopy.setEnabled(self.planet.earth)
         dialog.radio.setEnabled(self.planet.earth)
+        dialog.polygon.setChecked(False)
         dialog.radio.setChecked(radio)
         dialog.place.setText(self._point_title(lat, lon, name))
         dialog.status.setText("")
@@ -441,6 +442,19 @@ class ToolsMixin:
             dialog.status.setText(tr("Для этого тела высот нет."))
             return
         lat, lon = dialog.point
+        ring = ()
+        if dialog.polygon.isChecked():
+            problem = dialog.area.check()
+            if problem:
+                dialog.status.setText(problem)
+                return
+            ring = tuple(dialog.area.ring)
+            ys, xs = np.asarray(ring).T
+            dist, _ = viewshed.distance_bearing(lat, lon, ys, xs, ellipsoid.A)
+            radius_m = max(10., float(dist.max()))
+            if radius_m > 100000:
+                dialog.status.setText(tr("Участок дальше 100 км от точки."))
+                return
         mhz = dialog.frequency.value() if dialog.radio.isChecked() else None
         trees = canopy.request_trees(self, dialog, lat, lon, radius_m)
         if trees is False:
@@ -450,7 +464,7 @@ class ToolsMixin:
                                         ellipsoid.A,
                                         self.view.store.max_level)
         self._stop_roofs(self.viewshed_job)
-        self.viewshed_job = {"trees": trees,
+        self.viewshed_job = {"trees": trees, "ring": ring,
                              "clearance": dialog.clearance.value(),
                              "lat": lat, "lon": lon, "radius": radius_m,
                              "cell": cell, "observer": observer,
@@ -516,8 +530,12 @@ class ToolsMixin:
                                       clearance=job["clearance"],
                                       terrain=self._surface_heights
                                       if roofs is not None else None)
+        if not result.clip(job["ring"]):
+            self._clear_viewshed()
+            self.viewshed_dialog.status.setText(tr("В участке нет узлов."))
+            return
         self._show_viewshed(result)
-        text = tr("Видно {share} площади круга. Шаг расчёта {step} м.",
+        text = tr("Видно {share} площади участка. Шаг расчёта {step} м.",
                   share="{:.0f}%".format(100.0 * result.share),
                   step="{:.1f}".format(result.step))
         if result.radio is not None:
@@ -602,10 +620,11 @@ class ToolsMixin:
                              byte=True):
                 scale = math.cos(math.radians(result.lat))
                 reach = result.radius_m / 111320.0
-                ring = [(result.lat + reach * math.cos(a),
-                         result.lon + reach * math.sin(a) / scale)
-                        for a in np.linspace(0.0, 2.0 * math.pi, 72,
-                                             endpoint=False)]
+                ring = result.ring or [
+                    (result.lat + reach * math.cos(a),
+                     result.lon + reach * math.sin(a) / scale)
+                    for a in np.linspace(0.0, 2.0 * math.pi, 72,
+                                         endpoint=False)]
                 stamp = time.strftime("%H:%M")
                 title = tr("Радиовидимость {time}", time=stamp) if radio \
                     else tr("Видимость {time}", time=stamp)

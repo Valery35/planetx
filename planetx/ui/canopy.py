@@ -244,7 +244,8 @@ def sun_note(job):
         "CHMv2 · WRI / Meta · CC BY 4.0", h=job["clearance"])
 
 
-def tree_dialog(window, lat, lon):
+def tree_dialog(window, lat, lon, apply):
+    from .area import OptionalArea
     from qgis.PyQt.QtWidgets import (QComboBox, QDialog, QDoubleSpinBox,
                                      QFormLayout, QHBoxLayout, QLabel,
                                      QPushButton, QVBoxLayout)
@@ -265,12 +266,17 @@ def tree_dialog(window, lat, lon):
         return box
 
     shape = QComboBox()
-    shape.addItems([tr("Круг"), tr("Прямоугольник")])
+    shape.addItems([tr("Круг"), tr("Прямоугольник"), tr("Многоугольник")])
     form.addRow(tr("Участок"), shape)
     unit = tr(" м")
     radius = number(tr("Радиус"), 150, 10, 1000, unit)
     width = number(tr("Ширина с запада на восток"), 300, 20, 2000, unit)
     length = number(tr("Длина с юга на север"), 300, 20, 2000, unit)
+    dialog.status = QLabel()
+    dialog.status.setWordWrap(True)
+    area = dialog.area = OptionalArea(window, dialog, 0.3, 2)
+    form.addRow(area.widget)
+    area.widget.hide()
     crown = QComboBox()
     crown.addItems([tr("Округлая"), tr("Коническая")])
     form.addRow(tr("Форма кроны"), crown)
@@ -280,6 +286,7 @@ def tree_dialog(window, lat, lon):
                       "пропускаются."))
     note.setWordWrap(True)
     layout.addWidget(note)
+    layout.addWidget(dialog.status)
     warning = QLabel(tr("Уменьшите участок или выберите точку ближе "
                          "к экватору."))
     warning.setWordWrap(True)
@@ -296,7 +303,14 @@ def tree_dialog(window, lat, lon):
     cancel.clicked.connect(dialog.reject)
 
     def site():
-        rect = bool(shape.currentIndex())
+        if area.enabled and area.closed():
+            y, x = area.centre()
+            return canopy.TreeSite(y, x, max(area.reach(), 10),
+                                   low=low.value(), cone=bool(
+                                       crown.currentIndex()),
+                                   scale=scale.value() / 100,
+                                   ring=tuple(area.ring))
+        rect = shape.currentIndex() == 1
         reach = (max(width.value(), length.value()) / 2
                  if rect else radius.value())
         return canopy.TreeSite(lat, lon, reach, width.value() if rect else 0,
@@ -305,22 +319,35 @@ def tree_dialog(window, lat, lon):
 
     def update():
         for box in (width, length, radius):
-            show = bool(shape.currentIndex()) == (box is not radius)
+            show = shape.currentIndex() == int(box is not radius)
             form.labelForField(box).setVisible(show)
             box.setVisible(show)
-        valid = bool(canopy.cover(lat, lon, site().reach))
+        selection = site()
+        problem = area.check() if area.enabled else None
+        valid = not problem and bool(canopy.cover(
+            selection.lat, selection.lon, selection.reach))
         build.setEnabled(valid)
+        warning.setText(problem or tr(
+            "Уменьшите участок или выберите точку ближе к экватору."))
         warning.setVisible(not valid)
 
+    def finished(code):
+        window.areas.remove(area)
+        area.end()
+        dialog.deleteLater()
+        if code and build.isEnabled() and window.planet.earth:
+            apply(site())
+
+    dialog.finished.connect(finished)
+    shape.currentIndexChanged.connect(
+        lambda index: area.enable(index == 2, (lat, lon)))
+    area.changed.connect(update)
     shape.currentIndexChanged.connect(update)
     for box in (radius, width, length):
         box.valueChanged.connect(update)
     update()
     dialog.setMinimumWidth(390)
-    try:
-        return site() if dialog.exec() else None
-    finally:
-        dialog.deleteLater()
+    return dialog
 
 
 class CrownsTool(CanopyTool):
@@ -330,13 +357,18 @@ class CrownsTool(CanopyTool):
         self.small = {}
 
     def local(self, lat, lon):
-        site = tree_dialog(self.window, lat, lon)
-        if site is None:
-            return
+        if getattr(self, "dialog", None) is not None:
+            self.dialog.reject()
+        dialog = self.dialog = tree_dialog(self.window, lat, lon, self._apply)
+        dialog.finished.connect(lambda _: setattr(self, "dialog", None))
+        dialog.show()
+        dialog.raise_()
+
+    def _apply(self, site):
         self.window.set_extra(CROWNS, True)
         self.center = site
         distance = max(80, site.reach * 2.4)
-        self.window.view.fly_pose(lat, lon, distance, 0, 52)
+        self.window.view.fly_pose(site.lat, site.lon, distance, 0, 52)
         self.window.view.update()
 
     def turn(self, key, on):

@@ -111,6 +111,7 @@ class Area(QObject):
     или замыкание. У окна должно быть поле status."""
 
     changed = pyqtSignal()
+    keep_point = False
     shared = True  # участок общий с другими окнами, не контур образца
 
     def __init__(self, window, dialog, side, most, key=None):
@@ -307,6 +308,7 @@ class Area(QObject):
         spot = self.point
         moved = spot is None or not self.inside(
             np.array([spot[0]]), np.array([spot[1]]))[0]
+        moved = moved and not self.keep_point
         if moved:
             inner = QgsGeometry.fromPolygonXY([[
                 QgsPointXY(lon, lat) for lat, lon in ring]]
@@ -444,6 +446,24 @@ class Area(QObject):
         self.picking = None
         self.window._end_prop_vertices(self.dialog)
         self.window._refresh_shapes()
+
+
+class OptionalArea(Area):
+    """Редактор включается только в режиме многоугольника."""
+    keep_point = True
+    enabled = False
+
+    def visible(self):
+        return self.enabled and super().visible()
+
+    def enable(self, on, point):
+        self.enabled = on
+        self.widget.setVisible(on)
+        if on:
+            self.open_at(*point)
+        else:
+            self.end()
+            self.dialog.status.clear()
 
 
 class FixedArea:

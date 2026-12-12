@@ -244,7 +244,19 @@ class ViewshedDialog(QDialog):
         form.addRow(tr("Точка"), self.place)
         form.addRow(tr("Высота наблюдателя"), self.observer)
         form.addRow(tr("Высота цели"), self.target)
+        from .area import OptionalArea
+        self.area = OptionalArea(parent, self, 1, 200)
+        self.polygon = QCheckBox(tr("Многоугольник"), self)
         form.addRow(tr("Радиус"), self.radius)
+        form.addRow("", self.polygon)
+        form.addRow(self.area.widget)
+        self.area.widget.hide()
+        self.polygon.toggled.connect(self.radius.setDisabled)
+        self.polygon.toggled.connect(self.radius.setHidden)
+        self.polygon.toggled.connect(form.labelForField(self.radius).setHidden)
+        self.polygon.toggled.connect(
+            lambda on: self.area.enable(on, self.point))
+        self.finished.connect(lambda _: self.area.end())
         form.addRow("", self.buildings)
         from .canopy import crown_controls
         crown_controls(self, form)

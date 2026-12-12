@@ -159,6 +159,7 @@ class TreeSite(NamedTuple):
     low: float = 2
     cone: bool = False
     scale: float = 1
+    ring: tuple = ()
 
 
 def trees(key, values, ground, site):
@@ -179,7 +180,9 @@ def trees(key, values, ground, site):
     ys = tiling.lat_of_row((y + v) / n)
     scale = np.cos(np.radians(lat))
     dx = ((xs - lon + 180) % 360 - 180) * scale
-    if site.width:
+    if site.ring:
+        ok = subsurface.inside(ys, xs, site.ring)
+    elif site.width:
         ok = ((np.abs(dx) * 111320 <= site.width / 2) &
               (np.abs(ys - lat) * 111320 <= site.length / 2))
     else:

@@ -27,10 +27,11 @@ import math
 import numpy as np
 
 try:  # внутри плагина QGIS
-    from . import ellipsoid
+    from . import ellipsoid, subsurface
     from .tiling import lonlat_to_tile
 except ImportError:  # headless-тесты
     import ellipsoid
+    import subsurface
     from tiling import lonlat_to_tile
 
 REFRACTION = 0.13  # коэффициент рефракции Земли
@@ -133,17 +134,37 @@ class Viewshed:
         self.visible = visible
         self.radio = radio
         self.crowns = None
+        self.ring = ()
+        self.shares = None
+
+    def clip(self, ring):
+        self.ring = tuple(ring)
+        self.shares = None
+        if not ring:
+            return True
+        grid = raster(self)[-1]
+        total = np.count_nonzero(grid != 255)
+        if not total:
+            return False
+        seen = np.count_nonzero((grid > 0) & (grid != 255))
+        clear = seen - np.count_nonzero(grid == 3)
+        self.shares = seen / total, clear / total
+        return True
 
     @property
     def share(self):
         """Доля видимой площади круга. Шаг j - кольцо площадью
         пропорционально его радиусу."""
+        if self.shares:
+            return self.shares[0]
         weights = np.arange(1, self.visible.shape[1] + 1, dtype=np.float64)
         return float((self.visible * weights).sum()
                      / (weights.sum() * self.visible.shape[0]))
 
     @property
     def clear_share(self):
+        if self.shares:
+            return self.shares[1]
         if self.crowns is None:
             return self.share
         weights = np.arange(1, self.visible.shape[1] + 1, dtype=np.float64)
@@ -156,6 +177,8 @@ class Viewshed:
         ray = np.rint(az / 360.0 * rays).astype(np.int64) % rays
         index = np.rint(dist / self.step).astype(np.int64) - 1
         inside = dist <= self.radius_m
+        if self.ring:
+            inside &= subsurface.inside(lats, lons, self.ring)
         near = index < 0  # клетка самой точки наблюдения
         index = np.clip(index, 0, steps - 1)
         return ray, index, near, inside
