@@ -16,12 +16,14 @@ from ..qt_compat import enum
 def _serve_viewer(dialog, html):
     """Отдать один документ через localhost. Ключ в запрос не попадает."""
     server = QTcpServer(dialog)
-    if not server.listen(QHostAddress(enum(QHostAddress, "SpecialAddress", "LocalHost")), 0):
+    local = enum(QHostAddress, "SpecialAddress", "LocalHost")
+    if not server.listen(QHostAddress(local), 0):
         return False
     host = f"localhost:{server.serverPort()}"
     path = "/" + token_urlsafe(24)
     body = html.encode("utf-8")
-    response = (b"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n"
+    response = (b"HTTP/1.1 200 OK\r\n"
+                b"Content-Type: text/html; charset=utf-8\r\n"
                 b"Cache-Control: no-store\r\nReferrer-Policy: origin\r\n"
                 b"X-Frame-Options: DENY\r\nConnection: close\r\n"
                 + f"Content-Length: {len(body)}\r\n\r\n".encode() + body)
@@ -33,8 +35,9 @@ def _serve_viewer(dialog, html):
                 sock.abort()
             return
         lines = request.split(b"\r\n")
+        expected = f"host: {host}".encode()
         if (lines[0] == f"GET {path} HTTP/1.1".encode()
-                and f"host: {host}".encode() in request.lower().split(b"\r\n")):
+                and expected in request.lower().split(b"\r\n")):
             sock.write(response)
             server.close()
         else:
@@ -94,5 +97,6 @@ def show_panorama(window, lat, lon):
             "Не удалось открыть localhost. Откройте панораму по ссылке."))
         return
     window._panorama_dialog = dialog
-    dialog.finished.connect(lambda *_: setattr(window, "_panorama_dialog", None))
+    dialog.finished.connect(
+        lambda *_: setattr(window, "_panorama_dialog", None))
     dialog.show()

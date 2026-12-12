@@ -13,6 +13,7 @@
 import time
 
 import numpy as np
+from qgis.PyQt import sip
 from qgis.PyQt.QtCore import QObject, pyqtSignal
 from qgis.PyQt.QtGui import QImage
 
@@ -137,7 +138,9 @@ class PolarCaps(QObject):
         self.stopped = True
         for job in list(self.loading.values()) + list(self.edges.values()):
             for reply in job["replies"]:
-                reply.abort()
+                # Завершённые ответы части мозаики уже удалены Qt.
+                if reply is not None and not sip.isdeleted(reply):
+                    reply.abort()
         self.loading = {}
         self.edges = {}
 

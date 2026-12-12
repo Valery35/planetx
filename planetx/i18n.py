@@ -2420,8 +2420,28 @@ EN = {
         "distance, as Region in KML. For a folder - all its placemarks. 0 - "
         "always visible.",
     "Интерактивный просмотр…": "Interactive viewer…",
-    "Для просмотра нужен Qt WebEngine. Откройте панораму по ссылке.": "Qt WebEngine is required. Open the panorama by link.",
-    "Не удалось открыть localhost. Откройте панораму по ссылке.": "Cannot open localhost. Open the panorama by link.",
+    "Для просмотра нужен Qt WebEngine. Откройте панораму по ссылке.":
+        "Qt WebEngine is required. Open the panorama by link.",
+    "Не удалось открыть localhost. Откройте панораму по ссылке.":
+        "Cannot open localhost. Open the panorama by link.",
+    "Высота растительности, м": "Canopy height, m",
+    "Обзорный пиксель. Приблизьте глобус.":
+        "Overview pixel. Zoom in for finer detail.",
+    "Высота растительности": "Canopy height",
+    "Высота растительности · CHMv2": "Canopy height · CHMv2",
+    "Кроны в 3D · CHMv2": "3D canopy · CHMv2",
+    "Оценка высоты над землёй по спутниковым снимкам. Приблизьте "
+    "глобус до города. Нулевые значения прозрачны. Для просмотра "
+    "снимка под картой уменьшите непрозрачность слоя.":
+        "Estimated height above ground from satellite images. Zoom in "
+        "to city scale. Zero values are transparent. Reduce opacity to "
+        "see the imagery underneath.",
+    "Вблизи над рельефом строится поверхность по максимумам блоков "
+    "4 × 4 пикселя. Щелчок показывает значение исходного растра. "
+    "Это модель полога, положение стволов неизвестно.":
+        "At close range, canopy heights use the maximum in each 4 × 4 "
+        "pixel block above terrain. Click for the original raster "
+        "value. Stem positions are unknown.",
     "Панорамы": "Panoramas",
     "Яндекс Панорамы": "Yandex Panoramas",
     "Открыть в браузере":

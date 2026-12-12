@@ -457,6 +457,9 @@ class GlobeView(QOpenGLWidget):
         # Стенка разреза вдоль линии (окно «Разрез»): видна сквозь
         # поверхность.
         self.section_wall = Subsurface(xray=True)
+        # Кроны CHMv2 поверх рельефа, без изменения высот самого рельефа.
+        self.crowns = Subsurface()
+        self.crown_builder = None
         # Вода водоёмов своей батиметрии (core/bathymetry.py): после
         # поверхности, дно видно сквозь неё. Сетка на врезку.
         self.lake_water = Subsurface(glass=True)
@@ -1821,6 +1824,7 @@ class GlobeView(QOpenGLWidget):
         self.cutaway.init_gl()
         self.cutaway_slabs.init_gl()
         self.section_wall.init_gl()
+        self.crowns.init_gl()
         self.lake_water.init_gl()
         self.extruded.init_gl()
         self.quakes.init_gl()
@@ -1866,6 +1870,7 @@ class GlobeView(QOpenGLWidget):
         self.cutaway.release_gl()
         self.cutaway_slabs.release_gl()
         self.section_wall.release_gl()
+        self.crowns.release_gl()
         self.lake_water.release_gl()
         self.extruded.release_gl()
         self.quakes.release_gl()
@@ -2692,6 +2697,13 @@ class GlobeView(QOpenGLWidget):
                 still=shot or not motion,
                 surface_at=self.label_heights if self.store.scale
                 else None, scale=self.store.scale or 1.0)
+        if self.crown_builder is not None and not self.show_holes:
+            self.crown_builder(sel.draw)
+        self.crowns.prepare()
+        if self.crowns.active and not self.show_holes:
+            self.crowns.draw(self.camera)
+        else:
+            self.crowns.drawn = 0
         self.lake_water.prepare()
         if self.lake_water.active and not self.show_holes:
             self.lake_water.draw(self.camera)

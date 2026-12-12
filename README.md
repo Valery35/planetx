@@ -383,3 +383,12 @@ serves one page on a temporary loopback port, then closes the listener.
 For web use, allow the actual website domain instead.
 
 The desktop viewer requires Qt WebEngine.
+
+## CHMv2 canopy height
+
+Search for CHMv2 in the data catalog. Choose the height map or the 3D
+canopy and zoom to a city block. Adjust opacity or use Identify to read
+the estimated height above ground in metres. Zoomed-out views use overviews.
+The 3D surface uses maxima of 4 × 4 pixel blocks. It does not locate
+tree stems or predict tree failure.
+[CHMv2 by WRI and Meta, CC BY 4.0](https://registry.opendata.aws/dataforgood-fb-forestsv2/).

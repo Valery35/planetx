@@ -1,0 +1,205 @@
+# -*- coding: utf-8 -*-
+# PlanetX - трёхмерный глобус для QGIS.
+# Copyright (C) 2026 ООО «Информ++». Лицензия GNU GPL версии 3.
+"""Высота растительности WRI и Meta в разделе «Земля и жизнь»."""
+import threading
+from collections import OrderedDict
+
+from qgis.PyQt.QtCore import QObject
+
+from ..core import canopy, cog, watermask
+from ..core.clouds import source_key
+from ..core.mipmap import mip_chain
+from ..core.rows import Row
+from ..i18n import tr
+from ..net import ranges
+from .threadtiles import ThreadTiles
+
+LAYER = "emag"
+MAP = "chmv2"
+CROWNS = "chmv2_3d"
+
+
+class CanopyTiles(ThreadTiles):
+    def __init__(self, parent):
+        super().__init__(3, 6, "CHMv2", parent)
+        self.files = OrderedDict()
+        self.blocks = OrderedDict()
+        self.file_lock = threading.Lock()
+
+    def archive(self, url):
+        # Заголовок с каталогами обзоров занимает около 90 КБ.
+        # Открытие файла не должно задерживать опрос точки в окне.
+        with self.file_lock:
+            if url not in self.files:
+                try:
+                    self.files[url] = cog.Cog(
+                        lambda start, size: ranges.fetch(url, start, size),
+                        head=128 * 1024, cache=0)
+                except ranges.Missing:
+                    self.files[url] = None
+                if len(self.files) > 24:
+                    self.files.popitem(last=False)
+            self.files.move_to_end(url)
+            return self.files[url]
+
+    def work(self, key):
+        if key[0] < canopy.MIN_LEVEL:
+            return None, None
+        url, level, col, row = canopy.location(key)
+        archive = self.archive(url)
+        if archive is None:
+            return None, None
+        values = canopy.read(archive, level, col, row)
+        if values is None:
+            return None, None
+        rgba = canopy.RGBA[values]
+        return values, mip_chain(rgba)
+
+    def remember(self, key, values):
+        if values is not None:
+            self.blocks[key] = values
+            self.blocks.move_to_end(key)
+            if len(self.blocks) > 320:
+                self.blocks.popitem(last=False)
+
+    def under(self, lat, lon):
+        if abs(lat) > 85.05112878 or abs(lon) > 180:
+            return None
+        for z in range(canopy.MAX_LEVEL, canopy.MIN_LEVEL - 1, -1):
+            key, u, v = watermask.tile_of(lat, lon, z)
+            if key in self.blocks:
+                self.blocks.move_to_end(key)
+                side = canopy.SIDE
+                i = min(side - 1, max(0, int(u * side)))
+                j = min(side - 1, max(0, int(v * side)))
+                return int(self.blocks[key][j, i]), z
+        return None
+
+
+class Scale:
+    key = MAP
+    stops = canopy.STOPS
+    ticks = (0, 5, 10, 20, 30, 50)
+
+
+class CanopyTool(QObject):
+    def __init__(self, window):
+        super().__init__(window)
+        self.window = window
+        self.shown_key = None
+        self.tiles = None
+        self.built = {}
+
+    def turn(self, key, on):
+        if not on and self.shown_key != key:
+            return False
+        window = self.window
+        view = window.view
+        self.close()
+        if not on or not window.planet.earth:
+            return True
+        self.shown_key = key
+        self.tiles = CanopyTiles(self)
+        self.tiles.loaded.connect(self._loaded)
+        window.gibs_loaders[LAYER] = self.tiles
+        layer = view.gibs[LAYER]
+        layer.max_level = canopy.MAX_LEVEL
+        layer.min_level = canopy.MIN_LEVEL
+        view.set_gibs(LAYER, True, self.tiles)
+        if key == CROWNS:
+            view.crown_builder = self.build
+        legend = window.field_legend
+        legend.set_field(Scale)
+        legend.title = tr("Высота растительности, м")
+        legend.show()
+        return True
+
+    def _loaded(self, key, values, levels):
+        if self.tiles is not None and self.sender() is self.tiles:
+            self.tiles.remember(key, values)
+            self.window.view.add_gibs(LAYER, key, levels)
+
+    def build(self, draw):
+        """Сетки только вблизи, по одному блоку в кадр. Карта под ними
+        остаётся на месте, пока загружаются высоты и строится поверхность."""
+        view = self.window.view
+        layer = view.gibs[LAYER]
+        opacity = max(0.0, min(1.0, 1.0 - layer.fade))
+        keys = set()
+        if opacity and layer.shown:
+            keys = {source_key(k, canopy.MAX_LEVEL) for k in draw
+                    if k[0] >= canopy.MAX_LEVEL}
+            keys.intersection_update(layer.textures, self.tiles.blocks)
+            # Удерживаем исходные значения видимых блоков при перелёте.
+            for key in keys:
+                self.tiles.blocks.move_to_end(key)
+        for key in self.built.keys() - keys:
+            view.crowns.set_mesh(key, None)
+            del self.built[key]
+        version = (view.surface_version(), round(opacity, 2))
+        for key in sorted(keys):
+            if self.built.get(key) != version:
+                mesh = canopy.crown_mesh(key, self.tiles.blocks[key],
+                                         view.label_heights, opacity)
+                view.crowns.set_mesh(key, mesh)
+                self.built[key] = version
+                view.update()
+                break
+
+    def identify(self, lat, lon, tolerance=0.0):
+        from .identify import Group
+        if self.tiles is None:
+            return []
+        result = self.tiles.under(lat, lon)
+        if result is None:
+            return []
+        height, z = result
+        data = [(tr("Высота растительности, м"), str(height)),
+                (tr("Источник"), canopy.SOURCE)]
+        if z < canopy.MAX_LEVEL:
+            data.append((tr("Масштаб"), tr(
+                "Обзорный пиксель. Приблизьте глобус.")))
+        return [(Group("CHMv2"), [(tr("Высота растительности"), data, None)])]
+
+    def credit(self):
+        return (canopy.SOURCE, canopy.TERMS) if self.shown_key else None
+
+    def close(self):
+        if self.tiles is None:
+            return
+        window = self.window
+        view = window.view
+        if self.shown_key == CROWNS:
+            view.crown_builder = None
+            view.crowns.clear()
+            self.built.clear()
+        if window.gibs_loaders.get(LAYER) is self.tiles:
+            window.gibs_loaders.pop(LAYER)
+            view.gibs[LAYER].min_level = 0
+            view.set_gibs(LAYER, False)
+            window.field_legend.hide()
+        self.tiles.abort()
+        self.tiles.deleteLater()
+        self.tiles = None
+        self.shown_key = None
+
+
+def row(key, names, after):
+    return Row(key, "life", names, CanopyTool, source=canopy.SOURCE,
+               colors=tuple(color for _, color in canopy.STOPS[1::2]),
+               words=("CHMv2", "лес", "кроны", "деревья", "canopy height",
+                      "vegetation", "forest"), fades=(LAYER,),
+               view_map=LAYER, after=after)
+
+
+ROWS = (
+    row(MAP, lambda: (tr("Высота растительности · CHMv2"),
+        tr("Оценка высоты над землёй по спутниковым снимкам. Приблизьте "
+           "глобус до города. Нулевые значения прозрачны. Для просмотра "
+           "снимка под картой уменьшите непрозрачность слоя.")), "worldcover"),
+    row(CROWNS, lambda: (tr("Кроны в 3D · CHMv2"),
+        tr("Вблизи над рельефом строится поверхность по максимумам блоков "
+           "4 × 4 пикселя. Щелчок показывает значение исходного растра. "
+           "Это модель полога, положение стволов неизвестно.")), MAP),
+)

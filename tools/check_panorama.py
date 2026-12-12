@@ -37,7 +37,8 @@ class Check(QWebEngineUrlRequestInterceptor):
     def interceptRequest(self, info):
         if info.requestUrl().host() == "api-maps.yandex.ru":
             info.block(True)
-            self.seen = [bytes(v).decode() for k, v in info.httpHeaders().items()
+            headers = info.httpHeaders().items()
+            self.seen = [bytes(v).decode() for k, v in headers
                          if bytes(k).lower() == b"referer"]
 
 
@@ -54,7 +55,8 @@ def check():
     loop.exec()
     assert page.url().host() == "localhost"
     assert js(page, "document.querySelector('select').value") == "yandex"
-    assert "localhost" in js(page, "document.querySelector('#status').textContent")
+    status = js(page, "document.querySelector('#status').textContent")
+    assert "localhost" in status
     assert "55.765080" in js(page, "document.body.innerText")
     panorama_items(window, menu, 59.9359, 30.3259).actions()[-1].trigger()
     assert "59.935900" in js(page, "document.body.innerText")
