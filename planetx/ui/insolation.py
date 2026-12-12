@@ -75,6 +75,8 @@ class InsolationDialog(QDialog):
         form.addRow(tr("Последние сутки"), self.last)
         form.addRow(tr("Участок"), self.area.widget)
         form.addRow("", self.buildings)
+        from .canopy import crown_controls
+        crown_controls(self, form)
         buttons = QDialogButtonBox(self)
         run = QPushButton(tr("Построить"), self)
         run.setDefault(True)

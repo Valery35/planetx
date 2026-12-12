@@ -5,6 +5,7 @@
 import threading
 from collections import OrderedDict
 
+import numpy as np
 from qgis.PyQt.QtCore import QObject
 
 from ..core import canopy, cog, watermask
@@ -163,6 +164,84 @@ class HeightTiles(CanopyTiles):
         if archive is None:
             return None, None
         return canopy.read(archive, level, col, row), None
+
+
+def crown_controls(dialog, form):
+    from qgis.PyQt.QtWidgets import QCheckBox, QDoubleSpinBox
+    dialog.canopy = QCheckBox(tr("Проверить кроны CHMv2"), dialog)
+    dialog.canopy.setToolTip(tr(
+        "Только для модели земли без деревьев. Просвет под кроной "
+        "задаётся условно. Плотность листвы неизвестна."))
+    dialog.clearance = QDoubleSpinBox(dialog)
+    dialog.clearance.setRange(0, 100)
+    dialog.clearance.setSuffix(tr(" м"))
+    dialog.clearance.setEnabled(False)
+    dialog.canopy.toggled.connect(dialog.clearance.setEnabled)
+    form.addRow("", dialog.canopy)
+    form.addRow(tr("Условный низ кроны"), dialog.clearance)
+
+
+def request_trees(window, dialog, lat, lon, reach):
+    if not window.planet.earth or not dialog.canopy.isChecked():
+        return None
+    area = canopy.cover(lat, lon, reach)
+    if not area:
+        dialog.status.setText(tr(
+            "Для CHMv2 уменьшите радиус. Предел 100 блоков, "
+            "широта до 85°."))
+        return False
+    trees = HeightTiles(window)
+    trees.loaded.connect(lambda k, a, _: trees.remember(k, a))
+    trees.expected = len(area)
+    trees.want_many((k, 0) for k in area)
+    return trees
+
+
+def waiting(job, dialog, waited, cancel):
+    trees = job.get("trees")
+    if trees is None:
+        return False
+    if trees.busy() and waited < 90:
+        dialog.status.setText(tr(
+            "CHMv2, загружено {done} из {total}",
+            done=len(trees.blocks), total=trees.expected))
+        return True
+    if len(trees.blocks) != trees.expected:
+        cancel()
+        dialog.status.setText(tr(
+            "Нет полных данных CHMv2. Расчёт остановлен."))
+        return True
+    return False
+
+
+def sampler(job):
+    trees = job.pop("trees", None)
+    if trees is None:
+        return None
+    blocks = trees.blocks
+    trees.abort()
+    trees.deleteLater()
+    return lambda ys, xs: canopy.sample(blocks, ys, xs)
+
+
+def solar_crowns(job, heights):
+    from ..core import insolation
+    sample = sampler(job)
+    if sample is None:
+        return None
+    grid = (insolation.GRID, insolation.GRID)
+    bare = np.concatenate(job.pop("terrain")).reshape(grid)
+    return insolation.CrownShade(
+        job["lat"], job["lon"], job["radius"], bare, heights.reshape(grid),
+        sample, job["clearance"], insolation.ellipsoid.A)
+
+
+def sun_note(job):
+    if job.get("clearance") is None:
+        return ""
+    return " " + tr(
+        "Кроны до 150 м от узла считаются непрозрачными от {h} м. "
+        "CHMv2 · WRI / Meta · CC BY 4.0", h=job["clearance"])
 
 
 class CrownsTool(CanopyTool):

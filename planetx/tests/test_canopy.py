@@ -86,3 +86,46 @@ class TestCanopy(unittest.TestCase):
         self.assertFalse(canopy.cover(56, 60, 100000))
         with self.assertRaises(ValueError):
             canopy.sample({}, np.array([56]), np.array([60]))
+
+    def test_sun_gap(self):
+        import insolation as ins
+
+        h = np.zeros((ins.GRID, ins.GRID))
+        n = ins.layout(100)[2]
+        lit = np.ones((n, n), bool)
+
+        def strip(y, x):
+            return np.where((y > 0) & (y < 0.0002), 15., 0.)
+
+        def model(low):
+            return ins.CrownShade(0., 0., 100., h, h, strip, low, 6378137.)
+
+        low, high = model(0), model(6)
+        center = (n // 2, n // 2)
+        self.assertTrue(low.shade((0, 1, 0.1), lit)[center])
+        self.assertFalse(high.shade((0, 1, 0.1), lit)[center])
+        self.assertTrue(high.shade((0, 0, 1), lit)[center])
+        self.assertFalse(low.shade((0, 1, -1), lit).any())
+        self.assertFalse(model(20).shade((0, 0, 1), lit).any())
+        self.assertFalse(low.shade((0, 1, 1), ~lit).any())
+
+    def test_optical_gap(self):
+        import viewshed
+
+        def flat(y, x):
+            return np.zeros_like(y)
+
+        def strip(y, x):
+            return np.where((y > 0.0004) & (y < 0.0006), 15., 0.)
+
+        def optical(low):
+            return viewshed.compute(0., 0., 120., 2., flat, 2., 2.,
+                                    canopy=strip, clearance=low)
+
+        low, high = optical(0), optical(6)
+        self.assertIsNone(low.radio)
+        self.assertTrue(low.crowns[0, -1])
+        self.assertFalse(low.crowns[0, 0])
+        self.assertFalse(high.crowns.any())
+        self.assertLess(low.clear_share, high.clear_share)
+        self.assertEqual(low.share, high.share)

@@ -132,6 +132,7 @@ class Viewshed:
         self.step = step
         self.visible = visible
         self.radio = radio
+        self.crowns = None
 
     @property
     def share(self):
@@ -139,6 +140,14 @@ class Viewshed:
         пропорционально его радиусу."""
         weights = np.arange(1, self.visible.shape[1] + 1, dtype=np.float64)
         return float((self.visible * weights).sum()
+                     / (weights.sum() * self.visible.shape[0]))
+
+    @property
+    def clear_share(self):
+        if self.crowns is None:
+            return self.share
+        weights = np.arange(1, self.visible.shape[1] + 1, dtype=np.float64)
+        return float(((self.visible & ~self.crowns) * weights).sum()
                      / (weights.sum() * self.visible.shape[0]))
 
     def _sample(self, lats, lons, radius):
@@ -154,7 +163,10 @@ class Viewshed:
     def classes(self, lats, lons, radius):
         ray, index, near, inside = self._sample(lats, lons, radius)
         values = self.visible if self.radio is None else self.radio
-        return np.where(inside, np.where(near, 1, values[ray, index]),
+        sampled = values[ray, index]
+        if self.crowns is not None:
+            sampled = np.where(self.crowns[ray, index], 3, sampled)
+        return np.where(inside, np.where(near, 1, sampled),
                         255).astype(np.uint8)
 
     def at(self, lats, lons, radius):
@@ -163,7 +175,8 @@ class Viewshed:
 
 
 def compute(lat, lon, radius_m, cell, heights, observer=2.0, target=0.0,
-            refraction=None, radius=None):
+            refraction=None, radius=None, canopy=None, clearance=0.0,
+            terrain=None):
     """Видимость из точки (lat, lon) в круге radius_m метров.
 
     heights - функция настоящих высот массивов широт и долгот.
@@ -190,7 +203,37 @@ def compute(lat, lon, radius_m, cell, heights, observer=2.0, target=0.0,
     before = np.empty_like(ahead)
     before[:, 0] = -np.inf
     before[:, 1:] = ahead[:, :-1]
-    return Viewshed(lat, lon, radius_m, step, slope_target >= before)
+    result = Viewshed(lat, lon, radius_m, step, slope_target >= before)
+    if canopy is None:
+        return result
+    land = terrain if terrain is not None else heights
+    pos = np.array([lat]), np.array([lon])
+    above = eye - land(*pos)[0]
+    h = canopy(*pos)[0]
+    result.clearance = clearance
+    if h > clearance and clearance <= above <= h:
+        result.crowns = result.visible.copy()
+        return result
+    crowns = np.zeros_like(result.visible)
+    for start in range(0, rays, 128):
+        span = slice(start, start + 128)
+        ys, xs = lats[span], lons[span]
+        trees = canopy(ys, xs)
+        base = ground[span] if terrain is None else np.asarray(
+            terrain(ys.ravel(), xs.ravel())).reshape(ys.shape)
+        low = (base + clearance - drop - eye) / dist
+        high = (base + trees - drop - eye) / dist
+        # Каждый отрезок кроны закрывает только свой диапазон углов.
+        for i in range(steps):
+            mask = trees[:, i] > clearance
+            if not mask.any():
+                continue
+            angles = slope_target[span][:, i:]
+            crowns[span][:, i:] |= (mask[:, None]
+                                    & (angles >= low[:, i, None])
+                                    & (angles <= high[:, i, None]))
+    result.crowns = crowns & result.visible
+    return result
 
 
 def radio_classes(ground, obstacles, step, eye, target, bend, mhz,

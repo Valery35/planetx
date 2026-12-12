@@ -2442,12 +2442,20 @@ EN = {
         "3D trees within 150 m",
     "Условные деревья по CHMv2. Стволы не измерены.":
         "Illustrative CHMv2 trees. Trunk positions are unknown.",
+    "Кроны до 150 м от узла считаются непрозрачными от {h} м. "
+    "CHMv2 · WRI / Meta · CC BY 4.0":
+        "Crowns within 150 m of each node are opaque above {h} m. "
+        "CHMv2 · WRI / Meta · CC BY 4.0",
+    "Фиолетовый — тень от крон.": "Purple indicates crown shadows.",
+    "Без пересечения с кронами видно {share}.":
+        "Visible without crown overlap: {share}.",
+    "Тень от крон": "Crown shadow",
     "Проверить кроны CHMv2":
         "Check CHMv2 crowns",
     "Только для модели земли без деревьев. Просвет под кроной "
-    "задаётся условно. Затухание сигнала не рассчитывается.":
-        "Requires bare terrain. Clearance is an assumption. Signal loss "
-        "is not estimated.",
+    "задаётся условно. Плотность листвы неизвестна.":
+        "Requires bare terrain. Clearance is an assumption. Foliage "
+        "density is unknown.",
     "Условный низ кроны":
         "Assumed crown base",
     "Для CHMv2 уменьшите радиус. Предел 100 блоков, широта до 85°.":

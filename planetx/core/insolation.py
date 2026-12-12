@@ -53,6 +53,62 @@ STOPS = ((0.0, (49, 54, 149)), (0.2, (69, 117, 180)),
          (0.8, (244, 109, 67)), (1.0, (215, 48, 39)))
 
 
+TREE_REACH = 150.0
+
+
+class CrownShade:
+    """Прямое солнце. Луч идёт от поверхности, кроны над землёй."""
+
+    def __init__(self, lat, lon, radius_m, terrain, surface, sample,
+                 clearance, radius):
+        cell, margin, n = layout(radius_m)
+        stride = math.ceil(cell / 2)
+        step = cell / stride
+        pad = math.ceil(TREE_REACH / step)
+        size = (n - 1) * stride + 1 + 2 * pad
+        ys, xs = grid_axes(lat, lon, step, size, radius)
+        self.top = np.empty((size, size), np.float32)
+        self.bottom = np.empty_like(self.top)
+        index = margin + np.rint((np.arange(size) - pad) / stride).astype(int)
+        for start in range(0, size, 64):
+            rows = slice(start, start + 64)
+            y, x = np.meshgrid(ys[rows], xs, indexing="ij")
+            h = sample(y, x)
+            base = terrain[np.ix_(index[rows], index)]
+            self.top[rows] = np.where(h > clearance, base + h, -np.inf)
+            self.bottom[rows] = base + clearance
+        self.receiver = surface[margin:margin + n, margin:margin + n]
+        self.highest = self.top.max() - self.receiver.min()
+        self.pad, self.step, self.stride = pad, step, stride
+        self.clearance = clearance
+
+    def shade(self, sun, lit):
+        """Пересечение отрезка луча с интервалом кроны, включая зенит."""
+        e, n, u = sun
+        blocked = np.zeros_like(lit)
+        if u <= 0 or self.highest <= 0 or not lit.any():
+            return blocked
+        level = math.hypot(e, n)
+        slope = u / max(level, 1e-12)
+        length = min(TREE_REACH, self.highest / slope)
+        step, pad, stride = self.step, self.pad, self.stride
+        span = len(lit) * stride
+        for i in range(math.ceil(length / step) + 1):
+            d = i * step
+            start = max(0, d - step / 2)
+            if start > length:
+                break
+            row = pad + round(i * n / max(level, 1e-12))
+            col = pad + round(i * e / max(level, 1e-12))
+            key = (slice(row, row + span, stride),
+                   slice(col, col + span, stride))
+            top = self.top[key]
+            high = min(d + step / 2, TREE_REACH) * slope
+            blocked |= ((top >= self.receiver + start * slope)
+                        & (self.bottom[key] <= self.receiver + high))
+        return blocked & lit
+
+
 def sample_times(start, end):
     """Моменты расчёта и вес момента в часах на сутки.
 
@@ -216,7 +272,8 @@ def grid_points(lat, lon, radius_m, radius=None):
     return np.meshgrid(lats, lons, indexing="ij")
 
 
-def parts(lat, lon, radius_m, heights, start, end, radius=None, ring=None):
+def parts(lat, lon, radius_m, heights, start, end, radius=None,
+          ring=None, crowns=None):
     """Расчёт инсоляции по частям. Генератор: после каждой части в 1-2
     мс отдаёт долю сделанного 0-1, результат Insolation - значение
     StopIteration. Так окно глобуса считает в главном потоке, не дольше
@@ -250,6 +307,8 @@ def parts(lat, lon, radius_m, heights, start, end, radius=None, ring=None):
             k = int(round(math.atan2(e, n) / (2.0 * math.pi)
                           * AZIMUTHS)) % AZIMUTHS
             lit = (hor[k] < tan_el) & (nx * e + ny * n + nz * u > 0.0)
+            if crowns is not None:
+                lit &= ~crowns.shade((e, n, u), lit)
             hours += lit * weight
             yield done / total
     days = int(round((end - start) / DAY)) + 1

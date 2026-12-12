@@ -18,6 +18,7 @@ from qgis.PyQt.QtGui import QPainter, QRegion
 from qgis.PyQt.QtWidgets import (QApplication, QInputDialog, QMessageBox,
                                  QWidget)
 
+from .. import canopy
 from ...core import (ellipsoid, lookat, placetree, insolation, section, slabs,
                      viewshed)
 from ...core.measure import LENGTH_UNITS, convert, number, segment_midpoints
@@ -423,6 +424,7 @@ class ToolsMixin:
             dialog.finished.connect(self._viewshed_done)
             self.viewshed_dialog = dialog
         dialog.point = (lat, lon)
+        dialog.canopy.setEnabled(self.planet.earth)
         dialog.radio.setEnabled(self.planet.earth)
         dialog.radio.setChecked(radio)
         dialog.place.setText(self._point_title(lat, lon, name))
@@ -440,20 +442,9 @@ class ToolsMixin:
             return
         lat, lon = dialog.point
         mhz = dialog.frequency.value() if dialog.radio.isChecked() else None
-        trees = None
-        if mhz and dialog.canopy.isChecked():
-            from ..canopy import HeightTiles, canopy
-            area = canopy.cover(lat, lon, radius_m)
-            if not area:
-                dialog.status.setText(tr(
-                    "Для CHMv2 уменьшите радиус. Предел 100 блоков, "
-                    "широта до 85°."))
-                return
-            trees = HeightTiles(self)
-            trees.loaded.connect(
-                lambda k, a, _: trees.remember(k, a))
-            trees.expected = len(area)
-            trees.want_many((k, 0) for k in area)
+        trees = canopy.request_trees(self, dialog, lat, lon, radius_m)
+        if trees is False:
+            return
         cell = radius_m / (viewshed.RADIO_STEPS if mhz else viewshed.STEPS)
         _, keys = viewshed.height_tiles(lat, lon, radius_m, cell,
                                         ellipsoid.A,
@@ -497,17 +488,9 @@ class ToolsMixin:
                 total=len(job["keys"])))
             return
         trees = job.get("trees")
-        if trees is not None:
-            if trees.busy() and waited < 90:
-                self.viewshed_dialog.status.setText(tr(
-                    "CHMv2, загружено {done} из {total}",
-                    done=len(trees.blocks), total=trees.expected))
-                return
-            if len(trees.blocks) != trees.expected:
-                self._stop_viewshed()
-                self.viewshed_dialog.status.setText(tr(
-                    "Нет полных данных CHMv2. Расчёт остановлен."))
-                return
+        if canopy.waiting(job, self.viewshed_dialog, waited,
+                          self._stop_viewshed):
+            return
         roofs = job["roofs"]
         if self._roofs_wait(roofs, waited, self.viewshed_timer,
                             self.viewshed_dialog):
@@ -518,15 +501,8 @@ class ToolsMixin:
         self.spinner.set_job("viewshed")
         heights = self._surface_heights if roofs is None \
             else roofs.heights(self._surface_heights)
+        sample = canopy.sampler(job)
         if job["mhz"]:
-            sample = None
-            if trees is not None:
-                from ...core import canopy
-                trees.abort()
-                trees.deleteLater()
-
-                def sample(ys, xs):
-                    return canopy.sample(trees.blocks, ys, xs)
             result = viewshed.compute_radio(
                 job["lat"], job["lon"], job["radius"], self._surface_heights,
                 None if roofs is None else heights, job["observer"],
@@ -536,7 +512,10 @@ class ToolsMixin:
             result = viewshed.compute(job["lat"], job["lon"], job["radius"],
                                       job["cell"], heights,
                                       observer=job["observer"],
-                                      target=job["target"])
+                                      target=job["target"], canopy=sample,
+                                      clearance=job["clearance"],
+                                      terrain=self._surface_heights
+                                      if roofs is not None else None)
         self._show_viewshed(result)
         text = tr("Видно {share} площади круга. Шаг расчёта {step} м.",
                   share="{:.0f}%".format(100.0 * result.share),
@@ -553,6 +532,9 @@ class ToolsMixin:
                 "от {h} м. Видимость дана без крон. Нужна модель земли "
                 "без растительности. CHMv2 · WRI / Meta · CC BY 4.0",
                 h=job["clearance"])
+        if result.crowns is not None:
+            text += " " + tr("Без пересечения с кронами видно {share}.",
+                             share="{:.1%}".format(result.clear_share))
         text += self._roofs_text(roofs)
         self.viewshed_dialog.status.setText(text + " " + built_text())
         self.viewshed_dialog.ok.setEnabled(True)
@@ -765,6 +747,10 @@ class ToolsMixin:
         _, keys = viewshed.height_tiles(lat, lon, margin * cell + radius_m,
                                         cell, ellipsoid.A,
                                         self.view.store.max_level)
+        trees = canopy.request_trees(
+            self, dialog, lat, lon, radius_m + insolation.TREE_REACH + 3)
+        if trees is False:
+            return
         self._stop_roofs(self.insolation_job)
         self.insolation_job = {"lat": lat, "lon": lon, "radius": radius_m,
                                "ring": list(area.ring),
@@ -774,6 +760,9 @@ class ToolsMixin:
                                "roofs": self._roofs(
                                    dialog, lat, lon,
                                    radius_m + ROOF_MARGIN, cell)}
+        self.insolation_job.update(
+            trees=trees, terrain=[],
+            clearance=dialog.clearance.value() if trees else None)
         self.insolation_timer.setInterval(VIEWSHED_POLL)
         self.spinner.set_job("insolation", tr("Инсоляция"),
                              self._stop_insolation)
@@ -809,6 +798,8 @@ class ToolsMixin:
                     done=len(job["keys"]) - len(missing),
                     total=len(job["keys"])))
                 return
+            if canopy.waiting(job, dialog, waited, self._stop_insolation):
+                return
             if "points" not in job and self._roofs_wait(
                     job["roofs"], waited, self.insolation_timer, dialog):
                 return
@@ -829,6 +820,8 @@ class ToolsMixin:
                 end = done + HEIGHT_CHUNK
                 heights = self._surface_heights(lats[done:end],
                                                 lons[done:end])
+                if job["trees"] is not None:
+                    job["terrain"].append(heights)
                 if job["roofs"] is not None:
                     heights = heights + job["roofs"].grid.at(
                         lats[done:end], lons[done:end])
@@ -840,7 +833,8 @@ class ToolsMixin:
             heights = np.concatenate(job["heights"])
             job["work"] = insolation.parts(
                 job["lat"], job["lon"], job["radius"], heights,
-                job["start"], job["end"], ellipsoid.A, job["ring"])
+                job["start"], job["end"], ellipsoid.A, job["ring"],
+                crowns=canopy.solar_crowns(job, heights))
             return
         # Расчёт идёт частями в главном потоке, не дольше CALC_BUDGET
         # за проход цикла событий. В рабочем потоке он отнимал у вида
@@ -872,7 +866,7 @@ class ToolsMixin:
         if job["missing"]:
             text += " " + tr("Загружены не все высоты, расчёт шёл "
                              "по менее подробным.")
-        text += self._roofs_text(job["roofs"])
+        text += self._roofs_text(job["roofs"]) + canopy.sun_note(job)
         dialog.status.setText(text + " " + built_text())
         dialog.ok.setEnabled(True)
 
@@ -978,6 +972,10 @@ class ToolsMixin:
         _, keys = viewshed.height_tiles(lat, lon, margin * cell + radius_m,
                                         cell, ellipsoid.A,
                                         self.view.store.max_level)
+        trees = canopy.request_trees(
+            self, dialog, lat, lon, radius_m + insolation.TREE_REACH + 3)
+        if trees is False:
+            return
         self._stop_roofs(self.shadows_job)
         self.shadows_job = {"lat": lat, "lon": lon, "radius": radius_m,
                             "ring": list(area.ring), "keys": keys,
@@ -986,6 +984,9 @@ class ToolsMixin:
                             "roofs": self._roofs(
                                 dialog, lat, lon,
                                 radius_m + ROOF_MARGIN, cell)}
+        self.shadows_job.update(
+            trees=trees, terrain=[],
+            clearance=dialog.clearance.value() if trees else None)
         self.shadows_timer.setInterval(VIEWSHED_POLL)
         self.spinner.set_job("shadows", tr("Тени"), self._stop_shadows)
         self.shadows_timer.start()
@@ -1020,6 +1021,8 @@ class ToolsMixin:
                     done=len(job["keys"]) - len(missing),
                     total=len(job["keys"])))
                 return
+            if canopy.waiting(job, dialog, waited, self._stop_shadows):
+                return
             if "points" not in job and self._roofs_wait(
                     job["roofs"], waited, self.shadows_timer, dialog):
                 return
@@ -1037,6 +1040,8 @@ class ToolsMixin:
                 end = done + HEIGHT_CHUNK
                 heights = self._surface_heights(lats[done:end],
                                                 lons[done:end])
+                if job["trees"] is not None:
+                    job["terrain"].append(heights)
                 if job["roofs"] is not None:
                     heights = heights + job["roofs"].grid.at(
                         lats[done:end], lons[done:end])
@@ -1048,7 +1053,8 @@ class ToolsMixin:
             heights = np.concatenate(job["heights"])
             job["work"] = shadows.parts(
                 job["lat"], job["lon"], job["radius"], heights,
-                ellipsoid.A, job["ring"])
+                ellipsoid.A, job["ring"],
+                crowns=canopy.solar_crowns(job, heights))
             return
         started = time.perf_counter()
         horizon = None
@@ -1070,7 +1076,9 @@ class ToolsMixin:
         if job["missing"]:
             note += " " + tr("Загружены не все высоты, расчёт шёл "
                              "по менее подробным.")
-        note += self._roofs_text(job["roofs"])
+        note += self._roofs_text(job["roofs"]) + canopy.sun_note(job)
+        if horizon.crowns is not None:
+            note += " " + tr("Фиолетовый — тень от крон.")
         note += " " + built_text()
         self._shadows_note = note
         # Шкала времени с часами - тени идут за её правым бегунком.
@@ -1163,7 +1171,10 @@ class ToolsMixin:
                         "%d.%m.%Y %H:%M", time.localtime(result.moment))),
                     session.group_for(result.ring),
                     [(shadows.SUN, shadows.SUN_RGBA[:3], tr("Солнце")),
-                     (shadows.SHADE, shadows.SHADE_RGBA[:3], tr("Тень"))],
+                     (shadows.SHADE, shadows.SHADE_RGBA[:3], tr("Тень"))]
+                    + ([(shadows.CROWN, shadows.CROWN_RGBA[:3],
+                         tr("Тень от крон"))] if result.shade is not None
+                       else []),
                     opacity=0.6))
         self._clear_shadows()
         self._update_timebar()

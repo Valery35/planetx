@@ -37,6 +37,8 @@ SUN, SHADE, OUTSIDE = 1, 0, 255  # значения растра
 # Цвета карты: тень - тёмная синеватая, солнце - лёгкая тёплая дымка.
 SHADE_RGBA = (18, 22, 46, 150)
 SUN_RGBA = (255, 214, 120, 30)
+CROWN = 3
+CROWN_RGBA = (161, 83, 227, 155)
 
 
 class Horizon:
@@ -44,7 +46,8 @@ class Horizon:
     север, центр сетки - точка (lat, lon)."""
 
     def __init__(self, lat, lon, radius_m, cell, hor, normal, radius,
-                 ring=None):
+                 ring=None, crowns=None):
+        self.crowns = crowns
         self.lat = lat
         self.lon = lon
         self.radius_m = radius_m
@@ -57,9 +60,13 @@ class Horizon:
     def at(self, moment):
         """Карта на момент moment (секунды UTC): Shadows."""
         e, n, u = insolation.sun_enu(self.lat, self.lon, [moment])[0]
-        return Shadows(self, moment, lit_map(self.hor, self.normal,
-                                             (e, n, u)),
-                       math.degrees(math.atan2(u, math.hypot(e, n))))
+        lit = lit_map(self.hor, self.normal, (e, n, u))
+        shade = None
+        if self.crowns is not None:
+            shade = self.crowns.shade((e, n, u), lit)
+            lit &= ~shade
+        return Shadows(self, moment, lit,
+                       math.degrees(math.atan2(u, math.hypot(e, n))), shade)
 
 
 def lit_map(hor, normal, sun):
@@ -84,7 +91,8 @@ class Shadows:
     """Тени на момент: lit (n, n) bool - солнце, строки с юга на север.
     elevation - высота солнца над горизонтом места, градусы."""
 
-    def __init__(self, horizon, moment, lit, elevation):
+    def __init__(self, horizon, moment, lit, elevation, shade=None):
+        self.shade = shade
         self.horizon = horizon
         self.moment = moment
         self.lit = lit
@@ -98,7 +106,7 @@ class Shadows:
         self.dlon = math.degrees(horizon.cell / (
             horizon.radius * math.cos(math.radians(horizon.lat))))
 
-    def at(self, lats, lons, radius):
+    def at(self, lats, lons, radius, crown=False):
         """Солнце в точках (bool) и признак «внутри участка»."""
         n = self.lit.shape[0]
         row = np.rint((np.asarray(lats) - self.lat) / self.dlat
@@ -110,7 +118,8 @@ class Shadows:
             & (col >= 0) & (col < n)
         if self.ring:
             inside &= in_ring(lats, lons, self.ring)
-        values = self.lit[np.clip(row, 0, n - 1), np.clip(col, 0, n - 1)]
+        source = self.shade if crown else self.lit
+        values = source[np.clip(row, 0, n - 1), np.clip(col, 0, n - 1)]
         return values & inside, inside
 
     def share(self):
@@ -121,7 +130,7 @@ class Shadows:
         return float(np.count_nonzero(grid == SUN)) / count if count else 0.0
 
 
-def parts(lat, lon, radius_m, heights, radius=None, ring=None):
+def parts(lat, lon, radius_m, heights, radius=None, ring=None, crowns=None):
     """Горизонт участка по частям. Генератор: после каждой части отдаёт
     долю сделанного 0-1, результат Horizon - значение StopIteration.
     heights - функция настоящих высот массивов широт и долгот или
@@ -141,7 +150,8 @@ def parts(lat, lon, radius_m, heights, radius=None, ring=None):
         done += 1
         yield done / total
     normal = insolation.normals(h, cell, margin, inner)
-    return Horizon(lat, lon, radius_m, cell, hor, normal, radius, ring)
+    return Horizon(lat, lon, radius_m, cell, hor, normal, radius, ring,
+                   crowns)
 
 
 def compute(lat, lon, radius_m, heights, radius=None, ring=None):
@@ -166,6 +176,8 @@ def raster(result):
     dist, _ = distance_bearing(result.lat, result.lon, grid_lat, grid_lon,
                                result.horizon.radius)
     out = np.where(result.lit[::-1], SUN, SHADE).astype(np.uint8)
+    if result.shade is not None:
+        out[result.shade[::-1]] = CROWN
     out[dist > result.radius_m] = OUTSIDE
     if result.ring:
         out[~in_ring(grid_lat, grid_lon, result.ring)] = OUTSIDE
@@ -177,7 +189,10 @@ def tile_rgba(result, lats, lons, radius):
     прозрачно. RGBA uint8 с премноженной альфой."""
     lit, inside = result.at(lats, lons, radius)
     out = np.zeros(np.shape(lats) + (4,), dtype=np.uint8)
-    for mask, rgba in ((inside & ~lit, SHADE_RGBA), (lit, SUN_RGBA)):
+    colors = [(inside & ~lit, SHADE_RGBA), (lit, SUN_RGBA)]
+    if result.shade is not None:
+        colors.append((result.at(lats, lons, radius, True)[0], CROWN_RGBA))
+    for mask, rgba in colors:
         alpha = rgba[3] / 255.0
         out[mask] = (round(rgba[0] * alpha), round(rgba[1] * alpha),
                      round(rgba[2] * alpha), rgba[3])
