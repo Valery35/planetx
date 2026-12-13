@@ -2,7 +2,7 @@
 
 [Русская версия](MANUAL.md)
 
-Version 0.88.0
+Version 1.48.1
 
 PlanetX is a 3D globe inside QGIS. The
 globe opens in its own window and shows the whole Earth with terrain
@@ -646,6 +646,8 @@ use and requires the Vantor or Planet Labs PBC credit. It is
 shown in the corner of the view.
 
 #### Weather
+
+**Weather stations.** Open **Add data → Earth now → Weather → Weather stations**. Select a station at an airport to see the station code, observation time in UTC, temperature, wind and original METAR report. Compare observation times before comparing conditions at two airports. When exporting visible stations to a GeoPackage across the antimeridian, check the station codes on both sides.
 
 The Weather category stands in the catalogue before the NASA themes. Its first map is
 Surface temperature of land and sea from NASA. The others are Air
@@ -2756,7 +2758,7 @@ may exceed 100 %, that is 45°.
 Slope and aspect, viewshed, insolation, land change, classification,
 flooding, water flow and sea level are collected in the Site analysis
 submenu of the menu on the globe. The windows of these tools, except
-the viewshed and the sea level, compute over a site, as Google Earth
+sea level, compute over a site, as Google Earth
 does.
 
 The white outline on the globe is the site. When the window opens, it
@@ -2876,23 +2878,42 @@ keeps its kind, elevation and rise. A peak is higher than everything around it w
 Peak radius field, a pit is lower, and the rise to the lowest or
 highest point around is at least the Rise from field.
 
+### Street imagery at a point
+
+Right-click a street and open **Panoramas**. Choose Google Street View, Yandex Panoramas or Mapillary. Follow the link without a key, or supply your own provider key or Mapillary token for the embedded viewer. Yandex requires a JavaScript API key. If there is no coverage at the selected point, try a nearby junction. Check the camera location and capture date before comparing with the globe.
+
+### 3D trees and canopy height
+
+Zoom in on a road and open **Add data → Earth and life**. Turn on the CHMv2 vegetation height layer. Colours indicate height above ground in metres. Zero values are transparent. The 3D crowns layer shows the canopy surface. Both layers can be visible together.
+
+**Inspect individual trees**
+
+1. Right-click the road and choose **3D trees** under area analysis.
+2. Start with the default 150 m circle. Choose a rectangle for a city block or draw a polygon along the road.
+3. Choose rounded or conical crowns. A width of 100% keeps the estimated width. Set the assumed crown base above ground. This dialog starts at 2 m.
+4. Select **Build** and tilt the view to inspect the gap under the branches.
+
+**Where did the continuous canopy go?** The surface and local trees share the same CHMv2 3D crowns entry. Building closes the dialog and switches the layer to local trees. Building another site replaces the previous one. Turn the layer off and on again to restore the continuous surface. Local trees do not create a separate results group.
+
+**Viewsheds, shadows and sunlight.** In each analysis dialog, enable CHMv2 crowns separately and set the assumed crown base. Compare the same area with and without crowns. Try 0 m and 3 m to see how clearance affects the result. Solar calculations include crowns within 150 m of each sample.
+
+Use a bare-earth elevation model. CHMv2 estimates vegetation height from imagery. Trunk locations, branch clearance and foliage density are assumptions. This model cannot predict which tree will fall onto a road.
+
+Data from [CHMv2, WRI and Meta, CC BY 4.0](https://registry.opendata.aws/dataforgood-fb-forestsv2/).
+
 ### Viewshed from a point
 
-The Viewshed… item of the Site analysis submenu of the
-globe menu opens the Viewshed from a point window for the point under
-the cursor. The window sets the observer height
-above the terrain, the target height and the circle radius. The Build
-button loads the heights under the circle and colours it. Visible places
-are green, places hidden by the terrain are red. OK writes the viewshed
-as a raster to the calculation subgroup, its site outline is the
-circle.
+Right-click the observer position and choose **Site analysis → Viewshed**. Set the observer and target heights above the terrain. Use a radius or select **Polygon** and outline the site. The observer may be outside it.
+
+Leave radio mode off for optical visibility. For a radio link, enable radio mode and enter the frequency in MHz. Check the legend for locations where the 60% first Fresnel zone clearance is obstructed. A clear optical path can still lack sufficient clearance.
+
+**Build** previews the result. **OK** saves the raster and outline in the QGIS analysis group. **Cancel** clears the preview.
 
 Rays leave the point with an equal azimuth step. The step along a ray
 is one five-hundredth of the radius, 20 m for a radius of 10 km. A place
 is visible if the ray from the eye to it does not touch the terrain on
 the way. The computation takes the curvature of the body into account,
-and on the Earth the refraction with the coefficient 0.13. Forest is
-not taken into account.
+and on the Earth the refraction with the coefficient 0.13. Crowns are optional.
 The Include buildings box raises the terrain by the height of the
 OpenFreeMap 3D buildings and of own buildings - extruded My Places
 polygons, extruded project layers and placed 3D models. Buildings block
@@ -2921,7 +2942,7 @@ place is lit if the Sun is above the mountain horizon at its azimuth
 and falls on the front side of the slope. The horizon is taken in 32
 directions at a distance of at least half the site and at least 5 km. A
 period longer than 15 days is computed over 15 evenly spaced days.
-Clouds, refraction and forest are not taken into account. Buildings
+Clouds and refraction are excluded. Buildings
 are included by the same Include buildings box as in the viewshed, they
 are taken 1 km beyond the site too. The calculation runs in a circle
 covering the site, the height grid has 800 nodes per side, the step is
