@@ -429,6 +429,22 @@ class SatelliteManager(QObject):
                       info["speed"]))),
                   (tr("Возраст элементов"), tr(
                       "{value} сут", value="{:.1f}".format(info["age"])))]
+        from datetime import datetime, timezone
+        pose = self.view.navigator.pose
+        arcs = core.visible_passes(self.swarm.f, index, self.moment(),
+                                   pose.lat, pose.lon)
+
+        def stamp(t):
+            dt = datetime.fromtimestamp(t, timezone.utc)
+            return dt.strftime("%m-%d %H:%M:%S")
+
+        label = tr("Пролёты над центром карты")
+        values.append((label,
+                       f"{pose.lat:.4f}, {pose.lon:.4f} · UTC · 24 h · ≥10°"))
+        values.extend(("UTC", f"{stamp(a)} – {stamp(b)} · {peak:.1f}°")
+                      for a, b, peak in arcs)
+        if not arcs:
+            values.append(("UTC", "—"))
         self.select(number)
         return [(info["name"], values)]
 

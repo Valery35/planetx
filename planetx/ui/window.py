@@ -832,6 +832,7 @@ class GlobeWindow(StateMixin, ThemesMixin, EarthDataMixin, BodyMixin,
         self._parked = {}
         self.panel.active_opacity.connect(self._active_opacity)
         self.panel.active_export.connect(self.active_export)
+        self.panel.gbif_filter.connect(self.row_tool("gbif").filters)
         # Ползунок масштаба меню «⋯» строки «Геоид» (ui/geoid.py).
         geoid_tool = self.row_tool("geoid")
         self.panel.geoid_scale = geoid_tool.scale()

@@ -27,6 +27,15 @@ Overlay.__doc__ = """Наложение: ключ строки «Слоёв», �
 WAYMARKED_TERMS = "https://hiking.waymarkedtrails.org/#help-legal"
 
 OVERLAYS = {o.key: o for o in (
+    Overlay("gbif_density",
+            "https://api.gbif.org/v2/map/occurrence/density/{z}/{x}"
+            "/{y}@1x.png?style=classic.point", 14,
+            "GBIF", "https://www.gbif.org/"),
+    Overlay("sst_delta",
+            "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/GHR"
+            "SST_L4_MUR_Sea_Surface_Temperature_Anomalies/default/d"
+            "efault/GoogleMapsCompatible_Level7/{z}/{y}/{x}.png", 7,
+            "NASA GIBS · GHRSST MUR", "https://worldview.earthdata.nasa.gov/"),
     Overlay("sea_marks",
             "https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png", 18,
             "© OpenSeaMap contributors", "https://openseamap.org/"),

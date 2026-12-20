@@ -12,6 +12,58 @@ import os
 __all__ = ["tr", "is_russian", "set_language", "EN"]
 
 EN = {
+    "Вид и год · GBIF": "Species and year · GBIF",
+    "Научное название": "Scientific name",
+    "Год наблюдения": "Observation year",
+    "Нет наблюдений": "No observations",
+    "Ошибка загрузки наблюдений": "Observation download failed",
+    "Пролёты над центром карты": "Passes over map centre",
+    "GBIF · Все наблюдения": "GBIF · All observations",
+    "До 200 находок вокруг центра карты при расстоянии до "
+    "15 км. Приблизьте карту для уточнения. Щелчок покажет "
+    "дату и ссылки на запись и фото.":
+        "Up to 200 records near the map centre below 15 km. "
+        "Select a point for the date, record and photo links. "
+        "Zoom in to narrow the search.",
+    "GBIF · Растения": "GBIF · Plants",
+    "GBIF · Птицы": "GBIF · Birds",
+    "GBIF · Млекопитающие": "GBIF · Mammals",
+    "GBIF · Лучепёрые рыбы": "GBIF · Ray-finned fish",
+    "GBIF · Насекомые": "GBIF · Insects",
+    "GBIF · Грибы": "GBIF · Fungi",
+    "Миграции чаек · GPS": "Gull migration · GPS",
+    "До 200 GPS-отметок чайки L907124 из LBBG_ADULT. "
+    "Используйте шкалу времени.":
+        "GPS fixes for gull L907124, up to 200 observations "
+        "from LBBG_ADULT. Use the timeline.",
+    "Расход воды · США": "River discharge · US",
+    "До 200 последних показаний USGS у центра карты при "
+    "расстоянии до 150 км. Сверяйте дату и единицы "
+    "измерения.":
+        "Up to 200 latest USGS readings near the centre below "
+        "150 km. Check the station date and units.",
+    "Уровень воды · США": "River stage · US",
+    "Приливные посты · NOAA": "Tide stations · NOAA",
+    "Щёлкните по посту для перехода к уровням воды и прогнозу приливов NOAA.":
+        "Select a tidal station for NOAA water levels and tide predictions.",
+    "Тропические циклоны · прогноз": "Tropical cyclones · forecast",
+    "Прогнозные положения и скорость ветра по действующим "
+    "сводкам. При отсутствии циклонов слой пуст.":
+        "Forecast positions and wind speed from active "
+        "advisories. The layer is empty when there are no "
+        "storms.",
+    "Датчики воздуха · PM2.5 / PM10": "Air sensors · PM2.5 / PM10",
+    "Уличные датчики сообщества при расстоянии до 30 км. "
+    "Концентрации в мкг/м³.":
+        "Outdoor citizen sensors below 30 km. Concentrations in µg/m³.",
+    "Биоразнообразие · плотность наблюдений":
+        "Biodiversity · observation density",
+    "Плотность записей GBIF. По ней нельзя судить о численности видов.":
+        "Density of GBIF records, not population size.",
+    "Аномалия температуры поверхности моря": "Sea surface temperature anomaly",
+    "Отклонение температуры поверхности моря от "
+    "климатической нормы по последним данным.":
+        "Latest sea surface temperature departure from climatology.",
     "Метеостанции": "Weather stations",
     "Последние наблюдения METAR/SPECI. Щёлкните по станции, чтобы "
     "увидеть погоду и время наблюдения UTC.":

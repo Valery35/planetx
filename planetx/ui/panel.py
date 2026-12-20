@@ -526,6 +526,7 @@ class LayerPanel(QWidget):
     active_off = pyqtSignal(str)
     active_opacity = pyqtSignal(str, float)
     active_export = pyqtSignal(str)
+    gbif_filter = pyqtSignal()
     # Вертикальный масштаб режима «Геоид» из меню «⋯» его строки.
     geoid_scale_changed = pyqtSignal(float)
     # Пункт «Растягивать кору» меню строки «Разрез Земли».
@@ -1237,6 +1238,9 @@ class LayerPanel(QWidget):
                 menu, tr("Непрозрачность"), opacity, moved, tr(
                     "Непрозрачность слоя. Вправо слой непрозрачен, влево "
                     "прозрачнее.")))
+        if key == "gbif":
+            menu.addAction(tr("Вид и год · GBIF")).triggered.connect(
+                lambda: self.gbif_filter.emit())
         if key == "geoid":
             menu.addAction(self._geoid_scale_action(menu))
         if key == "sun":

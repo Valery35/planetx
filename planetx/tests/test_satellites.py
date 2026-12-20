@@ -40,6 +40,13 @@ def swarm(*rows, group="stations"):
 
 class TestSpline(unittest.TestCase):
 
+    def test_optical_window(self):
+        arcs = satellites.visible_passes(swarm(ISS).f, 0, ISS_EPOCH, 0, 0)
+        a, b, peak = arcs[0]
+        self.assertEqual((a - ISS_EPOCH, b - ISS_EPOCH), (63990, 64350))
+        self.assertAlmostEqual(peak, 36.07, places=2)
+
+
     def test_spline_matches_model_between_samples(self):
         s = swarm(ISS)
         worst = 0.0

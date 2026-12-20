@@ -21,10 +21,11 @@ import numpy as np
 
 try:  # внутри плагина QGIS
     from . import ellipsoid
-    from . import sgp4
+    from . import sgp4, sun
 except ImportError:  # headless-тесты
     import ellipsoid
     import sgp4
+    import sun
 
 FEED = "https://celestrak.org/NORAD/elements/gp.php?GROUP={group}&FORMAT=csv"
 ATTRIBUTION = ("CelesTrak", "https://celestrak.org")
@@ -323,3 +324,35 @@ def _since(f, jd):
     limit = MAX_AGE * 1440.0
     stale = np.abs(tsince) > limit
     return np.clip(tsince, -limit, limit), stale
+
+
+def visible_passes(f, index, seconds, lat, lon):
+    """Sunlit arcs above 10 degrees during civil darkness, 24 h at 30 s."""
+    times = seconds + np.arange(0, 86401, 30)
+    many = {k: np.repeat(v[index:index + 1], len(times)) for k, v in f.items()}
+    jd = jd_now(seconds) + (times - seconds) / 86400
+    tsince, stale = _since(many, jd)
+    r, _, error = sgp4.propagate(many, tsince)
+    angle = sgp4.gstime(jd)
+    c, s = np.cos(angle), np.sin(angle)
+    pos = np.stack([c * r[:, 0] + s * r[:, 1],
+                    -s * r[:, 0] + c * r[:, 1], r[:, 2]], axis=1) * 1000
+    eye = ellipsoid.geodetic_to_ecef(lat, lon)
+    up = ellipsoid.geodetic_to_ecef(lat, lon, 1) - eye
+    ray = pos - eye
+    elev = np.degrees(np.arcsin(np.clip(
+        (ray @ up) / np.linalg.norm(ray, axis=1), -1, 1)))
+    arcs = []
+    for i in np.flatnonzero((~stale) & (error == 0) & (elev >= 10)):
+        light = np.asarray(sun.direction(times[i]))
+        if up @ light > math.sin(math.radians(-6)):
+            continue
+        along = pos[i] @ light
+        if along < 0 and np.linalg.norm(pos[i] - along * light) < 6378137:
+            continue
+        if not arcs or times[i] > arcs[-1][1] + 30:
+            arcs.append([times[i], times[i], elev[i]])
+        else:
+            arcs[-1][1] = times[i]
+            arcs[-1][2] = max(arcs[-1][2], elev[i])
+    return arcs
