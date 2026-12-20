@@ -8,8 +8,7 @@ from string import Template
 from qgis.core import (Qgis, QgsCoordinateReferenceSystem,
                        QgsCoordinateTransform, QgsCsException,
                        QgsMapLayerStyle, QgsProject, QgsSQLStatement,
-                       QgsUnitTypes, QgsVectorLayer, QgsVirtualLayerDefinition,
-                       QgsWkbTypes)
+                       QgsUnitTypes, QgsVectorLayer, QgsVirtualLayerDefinition)
 
 from ..core.overlay import HALF_WORLD
 
@@ -33,7 +32,7 @@ _DISPLAY_QUERY = Template("""
 def polygon_display(layer):
     """Виртуальное представление. Правки и атрибуты читаются из слоя."""
     if not isinstance(layer, QgsVectorLayer) or (
-            layer.geometryType() != QgsWkbTypes.PolygonGeometry):
+            layer.geometryType() != Qgis.GeometryType.Polygon):
         return layer
     project = QgsProject.instance()
     crs = layer.crs()
@@ -75,7 +74,7 @@ def polygon_display(layer):
     definition.setUid(uid)
     definition.setGeometryField(geom)
     definition.setGeometrySrid(3857)
-    definition.setGeometryWkbType(QgsWkbTypes.MultiPolygon)
+    definition.setGeometryWkbType(Qgis.WkbType.MultiPolygon)
     definition.setQuery(_DISPLAY_QUERY.substitute(
         columns=columns, uid=quote(uid), geom=quote(geom),
         projected=quote(projected), step=float(step),
@@ -98,7 +97,7 @@ def tile_operations(layers, destination, context):
         if not isinstance(layer, QgsVectorLayer):
             continue
         src = layer.crs()
-        line = layer.geometryType() == QgsWkbTypes.LineGeometry
+        line = layer.geometryType() == Qgis.GeometryType.Line
         # Polar stereographic linework can cross the cut of Web Mercator.
         params = src.toProj().split() if line else []
         polar = '+proj=stere' in params and (
