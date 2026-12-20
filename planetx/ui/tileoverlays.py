@@ -24,6 +24,7 @@ class TileOverlayTool(QObject):
         super().__init__(window)
         self.window = window
         self.layers = {}
+        self.density_legend = None
 
     shown_key = None  # общего слоя вида у наложений нет
 
@@ -44,9 +45,26 @@ class TileOverlayTool(QObject):
                 window._show_state()
                 return False
             self.layers[key] = layer
+        if key == "gbif_density":
+            self._density_scale(on and window.planet.earth)
         window._update_overlay(keep=True)
         window.view.update()
         return True
+
+    def _density_scale(self, on):
+        if on and self.density_legend is None:
+            from .legend import GbifDensityLegend
+            window = self.window
+            self.density_legend = GbifDensityLegend(window.view)
+            self.density_legend.hide()
+            window.legend_panel.add(self.density_legend)
+            self.density_legend.closer = lambda: window.set_extra(
+                "gbif_density", False)
+        if self.density_legend is not None:
+            self.density_legend.setVisible(on)
+
+    def sync_legend(self):
+        self._density_scale("gbif_density" in self.shown())
 
     def shown(self):
         window = self.window

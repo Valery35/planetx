@@ -12,6 +12,9 @@ import os
 __all__ = ["tr", "is_russian", "set_language", "EN"]
 
 EN = {
+    "GBIF · записей в ячейке": "GBIF · records per cell",
+    "Размер ячейки зависит от масштаба": "Cell size varies with zoom",
+    "GBIF · наблюдения": "GBIF · observations",
     "Вид и год · GBIF": "Species and year · GBIF",
     "Научное название": "Scientific name",
     "Год наблюдения": "Observation year",

@@ -539,6 +539,9 @@ class _RowsLegend(Closable, QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self._fit_rows()
+
+    def _fit_rows(self):
         metrics = QFontMetrics(self.font())
         line = metrics.height()
         texts = [self.title, self.footer] + [r[1] for r in self.rows()]
@@ -576,6 +579,43 @@ class _RowsLegend(Closable, QWidget):
             painter.drawText(PAD, y + metrics.ascent(), self.footer)
         self._paint_close(painter)
         painter.end()
+
+
+class GbifDensityLegend(_RowsLegend):
+    # GBIF maps, cartocss/classic-dot.mss (classic.point).
+    def __init__(self, parent):
+        self.title = tr("GBIF · записей в ячейке")
+        self.footer = tr("Размер ячейки зависит от масштаба")
+        super().__init__(parent)
+
+    def rows(self):
+        return [(rgb, label, "dot", 1) for rgb, label in (
+            ((255, 255, 0), "1–10"),
+            ((255, 204, 0), "11–100"),
+            ((255, 153, 0), "101–1 000"),
+            ((255, 102, 0), "1 001–10 000"),
+            ((214, 10, 0), "10 001–100 000"),
+            ((194, 0, 45), "> 100 000"))]
+
+
+class GbifPointLegend(_RowsLegend):
+    def __init__(self, parent):
+        self.title = tr("GBIF · наблюдения")
+        self.entries = {}
+        super().__init__(parent)
+
+    def rows(self):
+        return list(self.entries.values())
+
+    def set_entry(self, key, on, rgb, label):
+        if on:
+            kind = "line" if key == "gulls" else "dot"
+            self.entries[key] = (rgb, label, kind, 2)
+        else:
+            self.entries.pop(key, None)
+        self._fit_rows()
+        self.setVisible(bool(self.entries))
+        self.update()
 
 
 class PointCloudLegend(_RowsLegend):

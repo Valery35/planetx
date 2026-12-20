@@ -120,8 +120,25 @@ class Observations(StationTool):
     def turn(self, key, on):
         self.key = key
         result = super().turn(key, on)
+        self.sync_legend()
         self.window._update_timebar()
         return result
+
+    def sync_legend(self):
+        key = self.key
+        if obs.FEEDS[key][2] != "gbif":
+            return
+        window = self.window
+        legend = getattr(window, "gbif_points_legend", None)
+        on = self.enabled and window.planet.earth
+        if on and legend is None:
+            from .legend import GbifPointLegend
+            legend = window.gbif_points_legend = GbifPointLegend(window.view)
+            legend.hide()
+            window.legend_panel.add(legend)
+        if legend is not None:
+            label = NAMES[key]()[0].split("GBIF · ")[-1]
+            legend.set_entry(key, on, obs.FEEDS[key][3], label)
 
     def close(self):
         super().close()
