@@ -2027,6 +2027,7 @@ class LayerPanel(QWidget):
             # Несколько строк: общее для всех.
             for action, text in (
                     ("copy", tr("Копировать")),
+                    ("group", tr("Сгруппировать выбранное")),
                     ("show", tr("Показать выбранное")),
                     ("hide", tr("Скрыть выбранное")),
                     ("remove", tr("Удалить выбранное ({count})",
@@ -2045,6 +2046,8 @@ class LayerPanel(QWidget):
                           ("temp_clear", tr("Очистить «Временные метки»…")),
                           None,
                           ("export_kml", tr("Сохранить как KML…")),
+                       ("export_gpkg", tr("Сохранить в GeoPackage…")),
+                          ("export_gpkg", tr("Сохранить в GeoPackage…")),
                           ("tour", tr("Запустить тур"))):
                 if entry is None:
                     menu.addSeparator()
@@ -2123,6 +2126,8 @@ class LayerPanel(QWidget):
                 lambda: self.place_action.emit("sort", ""))
             menu.addAction(tr("Открыть KML или KMZ…")).triggered.connect(
                 lambda: self.place_action.emit("import_kml", ""))
+            menu.addAction(tr("Сохранить в GeoPackage…")).triggered.connect(
+                lambda: self.place_action.emit("export_gpkg", ""))
             menu.addAction(tr("Сохранить как KML…")).triggered.connect(
                 lambda: self.place_action.emit("export_kml", ""))
             menu.addAction(tr("Копировать")).triggered.connect(

@@ -649,6 +649,7 @@ class PlacesMixin:
             shape = self.place_dialog.shape()
             if shape is not None:
                 shapes.append(shape)
+                shapes.extend(self.place_dialog.parts(shape))
         shapes += [self.previews[key] for key in
                    getattr(self, "overlay_dialogs", {})
                    if key in self.previews]

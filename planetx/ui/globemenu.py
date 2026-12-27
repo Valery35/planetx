@@ -122,6 +122,10 @@ def show(window, px, py):
         if not drawing:
             menu.addAction(tr("Добавить метку")).triggered.connect(
                 lambda *a: window.add_place_here(lat, lon))
+            if getattr(getattr(view, "buildings", None), "shown", False):
+                title = tr("Копия здания для правки")
+                menu.addAction(title).triggered.connect(
+                    lambda *a: window.copy_building(lat, lon))
             menu.addAction(tr("Измерить расстояние")).triggered.connect(
                 lambda *a: window.measure_from(lat, lon))
             menu.addSeparator()

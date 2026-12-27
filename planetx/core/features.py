@@ -39,10 +39,10 @@ SHAPE_POINTS = 800
 Shape = namedtuple("Shape",
                    "kind points color width fill name height extrude "
                    "icon alts flow mode holes icon_scale label_color "
-                   "label_scale icon_heading highlight",
+                   "label_scale icon_heading highlight model",
                    defaults=((255, 255, 0, 255), 2.0, None, "", 0.0,
                              False, "dot", None, False, "", None, 1.0,
-                             None, 1.0, 0.0, None))
+                             None, 1.0, 0.0, None, ""))
 Shape.__doc__ = """Объект глобуса.
 
 kind - "point", "line" или "polygon". points - вершины (широта,

@@ -12,11 +12,14 @@ core/volumes.py. На открытых высотах итог идёт с оц�
 рельефе растром проекта - без неё. OK пишет разность GeoTIFF в подгруппу
 расчёта (ui/results.py).
 """
-from qgis.PyQt.QtCore import QTimer, pyqtSignal
-from qgis.PyQt.QtWidgets import (QDialog, QDialogButtonBox, QFormLayout,
-                                 QLabel, QPushButton, QVBoxLayout)
+import numpy as np
 
-from ..core import ellipsoid, volumes
+from qgis.PyQt.QtCore import QTimer, pyqtSignal
+from qgis.PyQt.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox,
+                                 QFormLayout, QLabel, QPushButton, QVBoxLayout)
+
+from ..core import aef, ellipsoid, hydro, volumes
+from ..core.solids import decode
 from ..i18n import tr
 from ..qt_compat import enum
 from .area import Area
@@ -93,7 +96,11 @@ class EarthworkDialog(QDialog):
         form = QFormLayout()
         form.addRow(tr("Точка"), self.place)
         form.addRow(tr("Участок"), self.area.widget)
-        form.addRow(tr("Отметка площадки"), self.level)
+        self.design = QCheckBox(tr("Площадка по модели участка"), self)
+        self.design.setChecked(True)
+        form.addRow("", self.design)
+        self.datum = QLabel(tr("Отметка площадки"), self)
+        form.addRow(self.datum, self.level)
         buttons = QDialogButtonBox(self)
         run = QPushButton(tr("Построить"), self)
         run.setDefault(True)
@@ -165,10 +172,37 @@ class EarthworkTool(SiteTool, GridHeights):
     # --- расчёт ------------------------------------------------------------
 
     def _built(self, dialog, grid, z, partial):
+        pad = None
+        if dialog.design.isChecked():
+            pad = next((s for s in self.window.view.features.shapes
+                        if s.kind == "polygon" and s.extrude
+                        and decode(getattr(s, "model", ""))[0]
+                        in ("flat", "slope")
+                        and list(s.points) == list(dialog.area.ring)), None)
         level = volumes.balance_level(z)
         if level is None:
             dialog.status.setText(tr("На участке нет высот."))
             return None
+        dialog.datum.setText(tr("Отметка площадки"))
+        if pad is not None:
+            lat, lon = pad.points[0]
+            lats, lons = hydro.nodes(grid, ellipsoid.A)
+            z = z.copy()
+            for hole in pad.holes or ():
+                z[aef.ring_inside(lats, lons, hole)] = np.nan
+            kind, grade, az, _ = decode(pad.model)
+            if kind == "slope":
+                east = ((lons - lon + 180) % 360 - 180) * 111320 * np.cos(
+                    np.radians(lat))
+                north = (lats - lat) * 111320
+                z -= grade / 100 * (east * np.sin(np.radians(az)) +
+                                    north * np.cos(np.radians(az)))
+            h = self.window._true_heights(np.array([lat]), np.array([lon]))
+            level = float(h[0]) + pad.height
+            if not np.isfinite(level) or not np.isfinite(z).any():
+                dialog.status.setText(tr("На участке нет высот."))
+                return None
+            dialog.datum.setText(tr("Отметка в первой вершине"))
         self.state = {"grid": grid, "z": z, "partial": partial,
                       "work": None, "out": None}
         dialog.set_level(round(level, 2))

@@ -67,6 +67,13 @@ class ShadowsDialog(QDialog):
         form.addRow(tr("Момент"), self.moment)
         form.addRow(tr("Участок"), self.area.widget)
         form.addRow("", self.buildings)
+        self.planned = QCheckBox(
+            tr("После строительства (проектные объекты)"), self)
+        self.planned.setChecked(True)
+        form.addRow("", self.planned)
+        self.compare = QPushButton(tr("Показать другой расчёт"), self)
+        self.compare.hide()
+        form.addRow("", self.compare)
         from .canopy import crown_controls
         crown_controls(self, form)
         buttons = QDialogButtonBox(self)

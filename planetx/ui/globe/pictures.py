@@ -683,8 +683,10 @@ class PicturesMixin:
         if not (globemenu.editable(place) or place.tour) \
                 or self._place_open() or self._ruler_open():
             return
-        edit = TourEdit(dialog.points, dialog.set_points) if place.tour \
-            else ShapeEdit(place.kind, dialog.points, dialog.set_points)
+        if place.tour:
+            edit = TourEdit(dialog.points, dialog.set_points)
+        else:
+            edit = dialog.geometry_editor()
         tool = PropVertices(self, dialog, edit)
         self.view.vertex_tool = tool
         self.handles.tool = tool
@@ -799,6 +801,17 @@ class PicturesMixin:
                                           camera.aspect)
             self._fly_to(lat, lon, distance)
         return key
+
+    def export_gpkg(self, key=None):
+        title = tr("Сохранить в GeoPackage…")
+        path, _ = QFileDialog.getSaveFileName(
+            self, title, "PlanetX.gpkg", "GeoPackage (*.gpkg)")
+        if path:
+            try:
+                self.myplaces.export_package(path, key)
+            except OSError as error:
+                QMessageBox.warning(self, title, tr(
+                    "Файл не записан: {error}", error=str(error)))
 
     def export_kml(self, folder=None, path=None):
         """Сохранить папку folder (None - все «Мои метки») в KML или KMZ."""

@@ -146,6 +146,19 @@ class Roofs:
         for b, parts in rings.items():
             self.burn(parts, float(footprint.height[b]))
 
+    def burn_wall(self, a, b, height):
+        """Отвесная стена занимает полосу шириной в одну ячейку."""
+        y, x = (a[0] - self.lat0) / self.dlat, (a[1] - self.lon0) / self.dlon
+        v, u = (b[0] - a[0]) / self.dlat, (b[1] - a[1]) / self.dlon
+        n = min(8 * len(self.top), int(2 * max(abs(u), abs(v))) + 2)
+        t = np.linspace(0, 1, n)
+        j = np.floor(x + u * t).astype(int)
+        i = np.floor(y + v * t).astype(int)
+        ok = (i >= 0) & (j >= 0) & (i < len(self.top)) & (j < len(self.top))
+        if ok.any():
+            np.maximum.at(self.top, (i[ok], j[ok]), height)
+            self.count += 1
+
     def burn_triangles(self, lats, lons, tops):
         """Треугольники 3D-модели (широты и долготы (n, 3)) с высотой
         над землёй tops (n,): клетки внутри треугольника - его высота,
@@ -158,7 +171,7 @@ class Roofs:
             r1 = min(int(math.ceil(r.max())), side)
             c0 = max(int(math.floor(c.min())), 0)
             c1 = min(int(math.ceil(c.max())), side)
-            if r0 >= r1 or c0 >= c1 or h <= 0.0:
+            if r0 >= r1 or c0 >= c1 or np.max(h) <= 0.0:
                 continue
             area = (c[1] - c[0]) * (r[2] - r[0]) \
                 - (c[2] - c[0]) * (r[1] - r[0])
@@ -175,6 +188,9 @@ class Roofs:
             inside = (w0 >= 0.0) & (w1 >= 0.0) & (w2 >= 0.0)
             if inside.any():
                 block = self.top[r0:r1, c0:c1]
+                if np.ndim(h):
+                    h = (w0*h[0] + w1*h[1] + w2*h[2]) / abs(area)
+                    h = h[inside]
                 block[inside] = np.maximum(block[inside], h)
         self.count += 1
 

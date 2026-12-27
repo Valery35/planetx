@@ -607,8 +607,9 @@ class MyPlaces(QObject):
                     fill=_color(get("fill"), None) if kind == "polygon"
                     else None,
                     name=str(get("name") or ""),
-                    height=max(_float(get("height")),
-                               0.0),
+                    model=dict(data_from_text(get("data")) or ()).get(
+                        "px_model", ""),
+                    height=_float(get("height")),
                     extrude=bool(_int(get("extrude"))),
                     mode=str(get("altmode") or ""),
                     icon=icons.normal(str(get("icon")
@@ -749,6 +750,56 @@ class MyPlaces(QObject):
                             in self.places + self.overlays + self.folders}
         return self._lookup.get(key)
 
+    def export_package(self, path, key=None):
+        """Копия земных меток в отдельный GeoPackage, без служебных таблиц."""
+        import tempfile
+        item = self.find(key) if key else None
+        places = [item] if isinstance(item, Place) else self.places_in(key)
+        places = [p for p in places if p.body == "earth" and not p.tour]
+        if not places:
+            raise OSError(tr("Нет земных меток для записи."))
+        if os.path.exists(path) and os.path.samefile(path, self.path):
+            raise OSError(tr("Выберите отдельный файл."))
+        fields = (("name", "string"), ("description", "string"),
+                  ("color", "string"), ("px_model", "string"),
+                  ("px_height", "double"), ("data", "string"))
+        context = QgsProject.instance().transformContext()
+        with tempfile.TemporaryDirectory(
+                dir=os.path.dirname(os.path.abspath(path))) as tmp:
+            target = os.path.join(tmp, "PlanetX.gpkg")
+            for kind, (table, geometry) in TABLES.items():
+                rows = [p for p in places if p.kind == kind]
+                if not rows:
+                    continue
+                uri = geometry + "?crs=EPSG:4326&" + self._spec(fields)
+                layer = QgsVectorLayer(uri, table, "memory")
+                features = []
+                for p in rows:
+                    shape = p.shape
+                    feature = QgsFeature(layer.fields())
+                    feature.setGeometry(_geometry(
+                        kind, shape.points, shape.holes))
+                    color = "#{:02x}{:02x}{:02x}".format(*shape.color[:3])
+                    feature.setAttributes([
+                        shape.name, p.description, color, shape.model,
+                        shape.height, data_text(p.data)])
+                    features.append(feature)
+                if not layer.dataProvider().addFeatures(features)[0]:
+                    raise OSError(table)
+                opts = QgsVectorFileWriter.SaveVectorOptions()
+                opts.driverName = "GPKG"
+                opts.layerName = table
+                if os.path.exists(target):
+                    opts.actionOnExistingFile = enum(
+                        QgsVectorFileWriter, "ActionOnExistingFile",
+                        "CreateOrOverwriteLayer")
+                code, msg, *_ = QgsVectorFileWriter.writeAsVectorFormatV3(
+                    layer, target, context, opts)
+                if code != enum(QgsVectorFileWriter, "WriterError",
+                                "NoError"):
+                    raise OSError(msg)
+            os.replace(target, path)
+
     def places_in(self, folder=None):
         """Метки папки folder и её вложенных папок по порядку списка."""
         inside = set(placetree.descendants(self.nodes(), folder)) \
@@ -780,6 +831,8 @@ class MyPlaces(QObject):
                   "view": lookat.text(view),
                   "position": placetree.next_position(self.nodes(), folder),
                   "folder": _folder_fid(folder),
+                  "data": data_text([("px_model", shape.model)])
+                  if getattr(shape, "model", "") else "",
                   "height": float(shape.height or 0.0),
                   "extrude": int(bool(shape.extrude)),
                   "altmode": shape.mode or "",

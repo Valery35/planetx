@@ -464,6 +464,7 @@ class ToolsMixin:
                                         ellipsoid.A,
                                         self.view.store.max_level)
         self._stop_roofs(self.viewshed_job)
+        dialog.compare.hide()
         self.viewshed_job = {"trees": trees, "ring": ring,
                              "clearance": dialog.clearance.value(),
                              "lat": lat, "lon": lon, "radius": radius_m,
@@ -555,6 +556,7 @@ class ToolsMixin:
                              share="{:.1%}".format(result.clear_share))
         text += self._roofs_text(roofs)
         self.viewshed_dialog.status.setText(text + " " + built_text())
+        self._scenario(self.viewshed_dialog, job, result, self._show_viewshed)
         self.viewshed_dialog.ok.setEnabled(True)
 
     def _drop_viewshed(self):
@@ -601,6 +603,9 @@ class ToolsMixin:
         """Окно видимости закрыто: OK - растр в подгруппу расчёта
         в проекте QGIS с контуром круга, иначе предпросмотр просто
         убирается (ui/results.py)."""
+        if self.viewshed_dialog is not None:
+            self.viewshed_dialog.scenarios = {}
+            self.viewshed_dialog.compare.hide()
         result = self.viewshed_result
         if accepted(code) and result is not None:
             north, west, dlat, dlon, data = viewshed.raster(result,
@@ -636,22 +641,72 @@ class ToolsMixin:
 
     # Здания для видимости и инсоляции (ui/roofs.py).
 
+    def _scenario(self, dialog, job, result, show):
+        """Переключать готовые расчёты одного участка с одними параметрами."""
+        if not hasattr(dialog, "compare"):
+            return
+        roofs = job["roofs"]
+        key = tuple(repr(job.get(k)) for k in (
+            "ring", "lat", "lon", "radius", "observer", "target", "mhz",
+            "start", "end", "clearance")) + (
+                bool(job.get("trees")), bool(roofs and roofs.existing))
+        planned = bool(roofs and roofs.planned)
+        if getattr(dialog, "scenario_key", None) != key:
+            dialog.scenario_key = key
+            dialog.scenarios = {}
+        note = self._shadows_note if show is None else dialog.status.text()
+        dialog.scenarios[planned] = (result, note)
+        dialog.compare.setVisible(len(dialog.scenarios) == 2)
+        dialog.scenario_active = planned
+        if not getattr(dialog, "scenario_ready", False):
+            dialog.scenario_ready = True
+
+            def switch():
+                active = not dialog.scenario_active
+                if active not in dialog.scenarios:
+                    return
+                dialog.scenario_active = active
+                dialog.planned.setChecked(active)
+                data, text = dialog.scenarios[active]
+                if show is None:
+                    self.shadows_horizon = data
+                    self._shadows_note = text
+                    self._shadows_moment()
+                else:
+                    show(data)
+                    dialog.status.setText(text)
+                dialog.ok.setEnabled(True)
+
+            dialog.compare.clicked.connect(switch)
+
     def _roofs(self, dialog, lat, lon, reach, cell):
         """Загрузчик крыш круга или None: флажок окна снят, не Земля."""
-        if not dialog.buildings.isChecked() or not self.planet.earth \
-                or self.view.sky_view is not None:
+        existing = dialog.buildings.isChecked()
+        planned = dialog.planned.isChecked()
+        if not self.planet.earth or self.view.sky_view is not None:
             return None
-        loader = RoofLoader(getattr(self, "_ofm_source", None), lat, lon,
-                            reach, cell)
-        loader.own = self._burn_own(loader.grid)
+        if not existing and not planned:
+            return None
+        source = getattr(self, "_ofm_source", None) if existing else None
+        loader = RoofLoader(source, lat, lon, reach, cell)
+        loader.existing = existing
+        loader.planned = planned
+        loader.own = self._burn_own(loader.grid, existing, planned)
         return loader
 
-    def _burn_own(self, grid):
+    def _burn_own(self, grid, existing=True, planned=True):
         """Свои здания в растр крыш: выдавленные многоугольники «Моих
         меток», выдавленные слои проекта и 3D-модели на месте. Просьба
         автора от 20 октября 2026 года. Возвращает их количество."""
         before = grid.count
         for shape in self.view.features.shapes:
+            if getattr(shape, "model", ""):
+                if planned:
+                    from ...core.solids import burn_model
+                    burn_model(shape, grid)
+                continue
+            if not existing:
+                continue
             if shape.kind != "polygon" or not shape.extrude \
                     or shape.height <= 0.0 or shape.alts is not None:
                 continue
@@ -662,6 +717,8 @@ class ToolsMixin:
             rings = [np.array(shape.points)] + [
                 np.array(hole) for hole in (shape.holes or ())]
             grid.burn(rings, height)
+        if not existing:
+            return grid.count - before
         for footprint in self.extruder.footprints.values():
             grid.burn_footprint(footprint)
         for parts, overlay in getattr(self, "_roof_models", []):
@@ -697,7 +754,9 @@ class ToolsMixin:
         if roofs is None:
             return ""
         roofs.stop()
-        if roofs.skipped:
+        if not getattr(roofs, "existing", True):
+            text = ""
+        elif roofs.skipped:
             text = " " + tr("Здания OpenFreeMap не учтены - круг слишком "
                             "большой.")
         else:
@@ -705,6 +764,9 @@ class ToolsMixin:
                             count=roofs.grid.count)
             if roofs.done < roofs.total:
                 text += " " + tr("Загружены не все тайлы зданий.")
+        text += " " + (tr("После строительства")
+                       if getattr(roofs, "planned", False) else
+                       tr("До строительства"))
         if roofs.own:
             text += " " + tr("Своих {count}.", count=roofs.own)
         return text
@@ -771,6 +833,7 @@ class ToolsMixin:
         if trees is False:
             return
         self._stop_roofs(self.insolation_job)
+        dialog.compare.hide()
         self.insolation_job = {"lat": lat, "lon": lon, "radius": radius_m,
                                "ring": list(area.ring),
                                "start": start, "end": end, "keys": keys,
@@ -887,6 +950,7 @@ class ToolsMixin:
                              "по менее подробным.")
         text += self._roofs_text(job["roofs"]) + canopy.sun_note(job)
         dialog.status.setText(text + " " + built_text())
+        self._scenario(dialog, job, result, self._show_insolation)
         dialog.ok.setEnabled(True)
 
     def _show_insolation(self, result):
@@ -931,6 +995,9 @@ class ToolsMixin:
         """Окно инсоляции закрыто: OK - часы растром в подгруппу расчёта
         в проекте QGIS с раскраской шкалы глобуса, иначе предпросмотр
         убирается."""
+        if self.insolation_dialog is not None:
+            self.insolation_dialog.scenarios = {}
+            self.insolation_dialog.compare.hide()
         result = self.insolation_result
         session = self.insolation_session
         if accepted(code) and result is not None:
@@ -996,6 +1063,7 @@ class ToolsMixin:
         if trees is False:
             return
         self._stop_roofs(self.shadows_job)
+        dialog.compare.hide()
         self.shadows_job = {"lat": lat, "lon": lon, "radius": radius_m,
                             "ring": list(area.ring), "keys": keys,
                             "started": time.monotonic(),
@@ -1109,6 +1177,7 @@ class ToolsMixin:
             self.timebar.set_range(moment, moment)
             self._time_range = self.timebar.range()
         self._shadows_moment()
+        self._scenario(dialog, job, horizon, None)
         dialog.ok.setEnabled(True)
 
     def _shadows_later(self):
@@ -1178,6 +1247,9 @@ class ToolsMixin:
         """Окно теней закрыто: OK - карта на текущий момент растром
         в подгруппу расчёта (1 солнце, 0 тень), иначе предпросмотр
         убирается."""
+        if self.shadows_dialog is not None:
+            self.shadows_dialog.scenarios = {}
+            self.shadows_dialog.compare.hide()
         result = self.shadows_result
         session = self.shadows_session
         if accepted(code) and result is not None:
@@ -1576,6 +1648,9 @@ class ToolsMixin:
                 place.folder if place is not None else None)
             self.paste_places(folder)
             return
+        if action == "export_gpkg":
+            self.export_gpkg(key or None)
+            return
         if action == "export_kml":
             self.export_kml(key or None)
             return
@@ -1740,6 +1815,13 @@ class ToolsMixin:
         показать, скрыть, удалить."""
         keys = [k for k in keys if self.myplaces.find(k) is not None]
         if not keys:
+            return
+        if action == "group":
+            folder = self.myplaces.add_folder(self.new_name(
+                tr("Группа объектов")))
+            if folder:
+                self.myplaces.move_many(keys, folder, 0)
+                self.panel.select_place(folder)
             return
         if action == "copy":
             self.copy_places(keys)

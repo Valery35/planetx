@@ -104,6 +104,8 @@ class Ruler(QObject):
         super().__init__(parent)
         self.mode = "line"
         self.points = []
+        self.holes = ()
+        self.parts = ()
         # Высоты точек над эллипсоидом в 3D-видах, иначе None у каждой.
         self.alts = []
         self.cursor = None
@@ -131,6 +133,8 @@ class Ruler(QObject):
         self.clear()
 
     def clear(self):
+        self.holes = ()
+        self.parts = ()
         self.points = []
         self.alts = []
         self.finished = False
@@ -262,7 +266,8 @@ class Ruler(QObject):
         if len(points) < 2:
             return None
         if self.mode == "polygon" and len(points) >= 3:
-            return Shape("polygon", points, color, width, fill, name)
+            return Shape("polygon", points, color, width, fill, name,
+                         holes=self.holes or None)
         return Shape("line", points, color, width, None, name)
 
     def profile(self, rubber=False):

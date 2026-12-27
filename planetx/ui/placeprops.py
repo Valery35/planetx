@@ -411,6 +411,36 @@ class PlaceProperties(QDialog):
         layout.addStretch(1)
         layout.addWidget(buttons)
 
+    def geometry_editor(self):
+        """Общие точки для ручек на глобусе и числовой правки."""
+        from .measure import Ruler
+        from .precision import History, Precision, scroll_editor
+
+        if hasattr(self, "ruler"):
+            return self.ruler
+        r = self.ruler = Ruler(self)
+        r.mode = {"line": "path"}.get(self.place.kind, self.place.kind)
+        r.points = [tuple(point) for point in self.points]
+        r.holes = tuple(self.place.shape.holes or ())
+        r.alts = [None] * len(r.points)
+        r.finished = True
+        r.changed.connect(lambda: self.set_points(r.points))
+        self.history = History(self, r)
+        r.history = self.history
+        self.precision = Precision(self, existing=True)
+        toggle = QPushButton(tr("Точное построение"), self)
+        toggle.setCheckable(True)
+        panel = scroll_editor(self.precision, toggle)
+        self.layout().insertLayout(1, self.history.row)
+        self.layout().insertWidget(2, toggle)
+        self.layout().insertWidget(3, panel)
+        from .solid import SolidPanel
+        self.solid = SolidPanel(self, self._changed, self.place.shape)
+        self.solid.sync(r)
+        r.changed.connect(lambda: self.solid.sync(r))
+        self.layout().insertWidget(4, self.solid)
+        return r
+
     def _fields_group(self, data):
         """Группа «Поля объекта» - таблица имя и значение, как
         ExtendedData KML. Поля из выгрузки ГИС правятся здесь, в исходный
@@ -716,6 +746,9 @@ class PlaceProperties(QDialog):
         """Изменена ли форма в окне."""
         if self.tour_keys is not None:
             return self.edited_tour() is not None
+        if hasattr(self, "ruler") and self.ruler.holes != tuple(
+                self.place.shape.holes or ()):
+            return True
         return [tuple(p) for p in self.points] \
             != [tuple(p) for p in self.place.shape.points]
 
@@ -744,7 +777,12 @@ class PlaceProperties(QDialog):
             values["label_scale"] = float(self.label_scale.value())
         if self.flow is not None:
             values["flow"] = self.flow.isChecked()
-        return self.place.shape._replace(**values)
+        if hasattr(self, "ruler"):
+            values["holes"] = self.ruler.holes or None
+        shape = self.place.shape._replace(**values)
+        if hasattr(self, "solid"):
+            return self.solid.apply_to(shape)
+        return shape
 
     def values(self):
         """Поля файла меток для MyPlaces.update."""
@@ -767,6 +805,13 @@ class PlaceProperties(QDialog):
                    None if self.stop_pause.value() < 0.0
                    else self.stop_pause.value(), self.stop_speed.value())),
                "data": data_text(self.field_pairs())}
+        if hasattr(self, "solid"):
+            model = self.preview()
+            pairs = [(k, v) for k, v in self.field_pairs() if k != "px_model"]
+            if model.model:
+                pairs.append(("px_model", model.model))
+                out.update(height=model.height, extrude=1, altmode=model.mode)
+            out["data"] = data_text(pairs)
         if self.color is not None:
             out["color"] = _color_text(_rgba(self.color.color()))
         if self.line_width is not None:

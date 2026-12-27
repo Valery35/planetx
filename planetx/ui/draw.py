@@ -11,11 +11,15 @@ from qgis.gui import QgsColorButton
 from qgis.PyQt.QtCore import pyqtSignal
 from qgis.PyQt.QtGui import QColor
 from qgis.PyQt.QtWidgets import (QDialog, QDialogButtonBox, QDoubleSpinBox,
-                                 QFormLayout, QLabel, QLineEdit, QPushButton,
+                                 QFormLayout, QLabel, QLineEdit,
+                                 QPushButton,
                                  QTabBar, QVBoxLayout)
 
 from ..i18n import tr
 from ..qt_compat import enum
+from .solid import SolidPanel
+from .precision import History, Precision, scroll_editor
+from .instructions import Command
 from .myplaces import DEFAULT_COLOR, DEFAULT_FILL, DEFAULT_WIDTH
 
 MODES = ("point", "path", "polygon", "circle")
@@ -77,15 +81,34 @@ class PlaceDialog(QDialog):
         role = enum(QDialogButtonBox, "ButtonRole", "ActionRole")
         buttons.addButton(self.save, role)
         buttons.addButton(clear, role)
+        self.save.setAutoDefault(False)
+        clear.setAutoDefault(False)
         self.save.clicked.connect(self.save_requested)
         clear.clicked.connect(self.ruler.clear)
         layout = QVBoxLayout(self)
         layout.addWidget(self.tabs)
+        self.history = History(self, self.ruler, self._restore_mode)
+        layout.addLayout(self.history.row)
         layout.addWidget(self.hint)
+        precise = QPushButton(tr("Точное построение"), self)
+        precise.setCheckable(True)
+        self.precision = Precision(self)
+        panel = scroll_editor(self.precision, precise)
+        layout.addWidget(precise)
+        layout.addWidget(panel)
+        self.solid = SolidPanel(self, self.style_changed.emit)
+        self.command = Command(self)
+        layout.addWidget(self.command)
+        layout.addWidget(self.solid)
         layout.addLayout(form)
         layout.addWidget(buttons)
         self.ruler.changed.connect(self._update)
         self._mode(0)
+        self.history.reset_history()
+
+    def _restore_mode(self, mode):
+        self._set_tab(mode)
+        self.reset_name()
 
     def set_mode(self, mode):
         """Вкладка вида объекта - пункт меню значка «Новая метка»."""
@@ -126,6 +149,7 @@ class PlaceDialog(QDialog):
         self.tabs.blockSignals(False)
 
     def _update(self):
+        self.solid.sync(self.ruler)
         hints = {
             "point": tr("Щелчок по глобусу ставит метку. Метка "
                         "перетаскивается мышью."),
@@ -153,6 +177,12 @@ class PlaceDialog(QDialog):
         fill = (color[0], color[1], color[2], DEFAULT_FILL[3])
         return {"color": color, "width": self.line_width.value(), "fill": fill}
 
+    def parts(self, shape):
+        return [shape._replace(points=list(pts), holes=holes or None,
+                               name="{} · {}".format(shape.name, i))
+                for i, (pts, holes) in enumerate(self.ruler.parts, 2)]
+
     def shape(self, rubber=True):
-        return self.ruler.shape(rubber=rubber, name=self.name.text().strip(),
-                                **self.style())
+        shape = self.ruler.shape(rubber=rubber, name=self.name.text().strip(),
+                                 **self.style())
+        return self.solid.apply_to(shape)

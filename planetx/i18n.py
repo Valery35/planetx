@@ -12,6 +12,127 @@ import os
 __all__ = ["tr", "is_russian", "set_language", "EN"]
 
 EN = {
+    "Запомнить полигон A": "Remember polygon A",
+    "Объединить A и B": "Union A + B",
+    "Пересечение A и B": "Intersection A ∩ B",
+    "Вычесть B из A": "Difference A − B",
+    "Нарисуйте полигон B": "Draw polygon B",
+    "Сначала нарисуйте полигон A": "First draw polygon A",
+    "Операции с геометрией":
+        "Geometry operations",
+    "Размер буфера (м)":
+        "Buffer distance (m)",
+    "Допуск (м)":
+        "Tolerance (m)",
+    "Сгладить":
+        "Smooth",
+    "Упростить":
+        "Simplify",
+    "Буфер":
+        "Buffer",
+    "Дуга по трём точкам":
+        "Arc through three points",
+    "Проверить геометрию":
+        "Check geometry",
+    "Геометрия корректна":
+        "Valid geometry",
+    "Ошибка геометрии или вырожденная фигура":
+        "Invalid or degenerate geometry",
+    "Для результата нужны несколько контуров":
+        "Result needs multiple rings",
+    "Уменьшите охват до 500 км":
+        "Use a local extent below 500 km",
+    "Ширина коридора (м)":
+        "Corridor width (m)",
+    "Коридор":
+        "Corridor",
+    "Преобразовать вокруг выбранной вершины":
+        "Transform around selected vertex",
+    "Сдвиг на восток (м)":
+        "East offset (m)",
+    "Сдвиг на север (м)":
+        "North offset (m)",
+    "Поворот (°)":
+        "Rotation (°)",
+    "Масштабный коэффициент":
+        "Scale factor",
+    "Применить преобразование":
+        "Apply transform",
+    "Отменить действие": "Undo",
+    "Повторить действие": "Redo",
+    "Объёмный объект": "3D object",
+    "Без модели": "No model",
+    "Плоская крыша / призма": "Flat roof / prism",
+    "Двускатная крыша": "Gable roof",
+    "Вальмовая крыша": "Hip roof",
+    "Односкатная крыша": "Shed roof",
+    "Мансардная крыша": "Mansard roof",
+    "Пирамида": "Pyramid",
+    "Конус": "Cone",
+    "Сфера": "Sphere",
+    "Наклонная площадка": "Sloping platform",
+    "Стена": "Wall",
+    "Мачта": "Mast",
+    "Высота объекта, м": "Object height, m",
+    "Подъём крыши, м": "Roof rise, m",
+    "Азимут конька, °": "Ridge bearing, °",
+    "Этажей": "Floors",
+    "Уклон площадки, %": "Platform grade, %",
+    "Направление подъёма, °": "Uphill bearing, °",
+    "Радиус сечения, м": "Section radius, m",
+    "Для вырезов доступна плоская крыша": "Use a flat roof for cutouts",
+    "Дом 40×15×9 двускатная 3 90": "House 40×15×9 gable 3 90",
+    "Создать по описанию": "Create from description",
+    "Нужна одна опорная точка": "Select one anchor point",
+    "Проверьте команду и размеры": "Check command and dimensions",
+    "Круг 50 · Куб 20 · Мачта 30 0,5": "Circle 50 · Cube 20 · Mast 30 0.5",
+    "Дом 40×15×9 · Сектор 100 90 60": "House 40×15×9 · Sector 100 90 60",
+    "Привязка к меткам и слоям, м": "Snap to places and layers, m",
+    "Вершины, пересечения и рёбра. 0 — выключить.":
+        "Vertices, intersections and edges. 0 disables snapping.",
+    "После строительства (проектные объекты)":
+        "After construction (design objects)",
+    "До строительства": "Before construction",
+    "После строительства": "After construction",
+    "Сохранить в GeoPackage…": "Save as GeoPackage…",
+    "Площадка по модели участка": "Use site design elevation",
+    "Отметка в первой вершине": "Elevation at the first vertex",
+    "Нет земных меток для записи.": "No Earth placemarks to save.",
+    "Выберите отдельный файл.": "Choose a separate file.",
+    "Исправить контур": "Repair outline",
+    "Разрезать A границей B": "Split A along B",
+    "Параллельная линия": "Parallel line",
+    "Смещение влево, м": "Left offset, m",
+    "Количество копий": "Number of copies",
+    "Создать копии со сдвигом": "Make translated copies",
+    "Части сохранятся отдельными метками":
+        "Parts will be saved as separate places",
+    "Режим мыши": "Mouse mode",
+    "Правка вершин": "Edit vertices",
+    "Рисовать от руки": "Freehand drawing",
+    "Перенести за вершину": "Move by vertex",
+    "Повернуть вокруг выбранной вершины": "Rotate around selected vertex",
+    "Изменить размер от выбранной вершины": "Scale about selected vertex",
+    "Показать другой расчёт": "Show other scenario",
+    "Копия здания для правки": "Edit a building copy",
+    "В точке нет загруженного здания": "No loaded building at this point",
+    "Сгруппировать выбранное": "Group selected",
+    "Группа объектов": "Object group",
+    "Размеры на карте": "Dimensions on map",
+    "Задать следующее ребро": "Set next edge",
+    "Длина и азимут": "Length and bearing",
+    "Точное построение": "Precision drawing",
+    "Укажите на глобусе центр или начало.":
+        "Click the centre or start on the globe.",
+    "Эллипс": "Ellipse",
+    "Сектор": "Sector",
+    "Отрезок": "Segment",
+    "Радиус (м)": "Radius (m)",
+    "Длина (м)": "Length (m)",
+    "Ширина (м)": "Width (m)",
+    "Азимут оси (°)": "Axis bearing (°)",
+    "Угол раскрытия (°)": "Opening angle (°)",
+    "Построить фигуру": "Build shape",
     "GBIF · записей в ячейке": "GBIF · records per cell",
     "Размер ячейки зависит от масштаба": "Cell size varies with zoom",
     "GBIF · наблюдения": "GBIF · observations",

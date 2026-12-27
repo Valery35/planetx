@@ -71,6 +71,8 @@ class ActionsMixin:
     def _place_closed(self, *args):
         self.view.vertex_tool = self._idle_vertex_tool()
         self.drawer.clear()
+        self.place_dialog.precision.operand = None
+        self.place_dialog.history.reset_history()
         self._refresh_shapes()
         self._tool_cursor()
         self.handles.sync()
@@ -79,11 +81,16 @@ class ActionsMixin:
         shape = self.place_dialog.shape(rubber=False)
         if shape is None:
             return
-        self.myplaces.add(shape, folder=self.panel.current_folder(),
-                          body=self.body_key())
+        folder = self.panel.current_folder()
+        for part in [shape] + self.place_dialog.parts(shape):
+            if self.myplaces.add(part, folder=folder,
+                                 body=self.body_key()) is None:
+                return
         self.place_dialog.name.clear()
         self.place_dialog.reset_name()
         self.drawer.clear()
+        self.place_dialog.precision.operand = None
+        self.place_dialog.history.reset_history()
 
     def new_name(self, base):
         """Название новой метки с номером, как «Моя метка 3»."""
@@ -95,6 +102,30 @@ class ActionsMixin:
                  "polygon": tr("Мой многоугольник"),
                  "circle": tr("Мой круг")}
         return self.new_name(bases[mode])
+
+    def copy_building(self, lat, lon):
+        """Копия контура из загруженного тайла в редакторе."""
+        from qgis.PyQt.QtWidgets import QMessageBox
+        from ..snapping import building_at
+        found = building_at(self.view.buildings, lat, lon)
+        if found is None:
+            QMessageBox.information(self, tr("Копия здания для правки"),
+                                    tr("В точке нет загруженного здания"))
+            return
+        points, holes, height = found
+        self._open_place("polygon")
+        r = self.drawer
+        r.clear()
+        r.points = points
+        r.holes = holes
+        r.alts = [None] * len(points)
+        r.finished = True
+        r.changed.emit()
+        dialog = self.place_dialog
+        dialog.solid.choice.setCurrentIndex(1)
+        dialog.solid.floors.setValue(max(1, round(height / 3)))
+        dialog.solid.tall.setValue(height)
+        dialog.history.reset_history()
 
     def add_place_here(self, lat, lon):
         """«Добавить метку» меню глобуса: окно «Новая метка»

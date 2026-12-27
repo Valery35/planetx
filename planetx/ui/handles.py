@@ -47,6 +47,8 @@ class DrawVertices:
         self.cursor = None
         self._press = None
         self._moved = False
+        self._free = None
+        self._start_shape = None
         self._fresh = False  # вершина только что вставлена серединой
 
     @property
@@ -95,15 +97,36 @@ class DrawVertices:
     # Протокол vertex_tool вида.
 
     def grab(self, px, py):
+        dialog = getattr(self, "dialog", None) or getattr(
+            self.window, "place_dialog", None)
+        panel = getattr(dialog, "precision", None)
+        if (panel and self.tool is getattr(self.window, "drawer", None)
+                and self.window._place_open() and self.window.view.sky_view
+                is None and panel.pointer.currentData() == "free"
+                and self.tool.mode in ("path", "polygon")
+                and not self.tool.finished):
+            point = self.window._ground(px, py)
+            if point is None:
+                return False
+            dialog.history.dragging = True
+            self._free = (px, py)
+            self.tool.add(*point)
+            return True
         found = self.under(px, py)
         if found is None:
             return False
         kind, index = found
         tool = self.tool
+        if self.tool is getattr(self.window, "drawer", None):
+            self.window.place_dialog.history.dragging = True
+        if hasattr(tool, "history"):
+            tool.history.dragging = True
         self._fresh = kind == editing.MIDDLE
         if self._fresh:
             tool.insert(index + 1, *self.middles()[index])
             index += 1
+        if panel and self.tool is panel.ruler:
+            self._start_shape = (tuple(tool.points), tool.holes)
         self.index = index
         self._press = (px, py)
         self._moved = False
@@ -112,6 +135,15 @@ class DrawVertices:
 
     def move(self, px, py):
         window = self.window
+        if self._free is not None:
+            x, y = self._free
+            if (math.hypot(x-px, y-py) > 5 * window.view.devicePixelRatioF()
+                    and len(self.tool.points) < 4000):
+                found = window._ground(px, py)
+                if found is not None:
+                    self._free = (px, py)
+                    self.tool.add(*found)
+            return
         if self.index is None:
             return
         limit = CLICK_PIXELS * window.view.devicePixelRatioF()
@@ -121,10 +153,30 @@ class DrawVertices:
         self._moved = True
         found = window._ground(px, py)
         if found is not None:
-            self.tool.move(self.index, *found)
+            from .snapping import snap
+            dialog = getattr(self, "dialog", None) or getattr(
+                window, "place_dialog", None)
+            target = snap(window, dialog, found)
+            if self._start_shape and dialog.precision.drag(
+                    self._start_shape, self.index, target):
+                return
+            self.tool.move(self.index, *target)
 
     def drop(self):
+        if self._free is not None:
+            self._free = None
+            count = 3 if self.tool.mode == "polygon" else 2
+            if len(self.tool.points) >= count:
+                self.tool.finish()
+            history = self.window.place_dialog.history
+            history.dragging = False
+            history.record()
+            return
         index, self.index = self.index, None
+        if index is not None and self.tool is getattr(
+                self.window, "drawer", None):
+            self.window.place_dialog.history.dragging = False
+            self.window.place_dialog.history.record()
         if index is None or self._moved or self._fresh:
             return
         tool = self.tool
@@ -222,6 +274,9 @@ class PropVertices(DrawVertices):
 
     def drop(self):
         self.index = None
+        if hasattr(self.tool, "history"):
+            self.tool.history.dragging = False
+            self.tool.history.record()
 
 
 class Handles(QWidget):
@@ -281,6 +336,8 @@ class Handles(QWidget):
             painter, vertices, vfront, VERTEX_RADIUS * scale, FILL,
             hot_index if hot_kind == editing.VERTEX else None, width,
             height)
+        if getattr(getattr(tool, "tool", None), "dimensions", False):
+            self._sizes(painter, tool, middles, mfront, scale)
         text = tool.hint()
         if text and tool.cursor is not None:
             font = QFont()
@@ -305,6 +362,37 @@ class Handles(QWidget):
             painter.drawText(rect, enum(Qt, "AlignmentFlag", "AlignCenter"),
                              text)
         return shown_vertices, shown_middles, text
+
+    def _sizes(self, painter, tool, middles, front, scale):
+        from .measure import _xy
+        points = tool.tool.points
+        if not len(middles) or len(points) > 100:
+            return
+        da = tool.tool.da
+        y, x = np.asarray(points).T
+        z = tool.window._true_heights(y, x)
+        painter.save()
+        font = QFont()
+        font.setPixelSize(max(8, round(12*scale)))
+        painter.setFont(font)
+        for i, ((px, py), show) in enumerate(zip(middles, front)):
+            if not show:
+                continue
+            j = (i+1) % len(points)
+            a, b = _xy([points[i], points[j]])
+            length = da.measureLine(a, b)
+            if length < .01:
+                continue
+            az = math.degrees(da.bearing(a, b)) % 360
+            grade = (z[j]-z[i])/length*100
+            text = "{:.2f}{} · {:.1f}° · {:+.1f}%".format(
+                length, tr(" м"), az, grade)
+            pos = QPointF(float(px+6*scale), float(py-6*scale))
+            painter.setPen(EDGE)
+            painter.drawText(pos+QPointF(scale, scale), text)
+            painter.setPen(FILL)
+            painter.drawText(pos, text)
+        painter.restore()
 
     def paintEvent(self, event):
         if self.tool is None or not self.tool.active():

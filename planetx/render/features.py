@@ -95,7 +95,8 @@ def cached_geometry(shape):
     есть ли заливка и стена, от цвета и названия контур не зависит.
     """
     alts = getattr(shape, "alts", None)
-    key = (shape.kind, tuple(map(tuple, shape.points)),
+    key = (getattr(shape, "model", ""), shape.kind,
+           tuple(map(tuple, shape.points)),
            shape.fill is not None,
            bool(shape.extrude) and uses_height(altitude_mode(shape)),
            tuple(alts) if alts is not None else None,
@@ -118,6 +119,9 @@ def build(shape, heights_at=None, geo=None, surface_at=None, scale=1.0):
     geo = geo if geo is not None else geometry(shape)
     if geo is None:
         return None
+    if getattr(shape, "model", ""):
+        from ..core.solids import solid
+        geo = solid(shape, geo, surface_at or heights_at)
     xyz = vertices(geo, float(shape.height or 0.0), heights_at,
                    mode=altitude_mode(shape), surface_at=surface_at,
                    scale=scale)
@@ -345,7 +349,7 @@ class Features:
                 if found is None:
                     continue
                 if kind == "fill":
-                    color = shape.fill
+                    color = shape.fill or shape.color
                 elif kind == "walls":
                     color = shape.fill or tuple(shape.color[:3]) \
                         + (WALL_ALPHA,)

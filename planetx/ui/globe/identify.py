@@ -82,6 +82,9 @@ class IdentifyMixin:
                 return
             found = self._ground(px, py)
             if found is not None:
+                if tool is self.drawer:
+                    from ..snapping import snap
+                    found = snap(self, self.place_dialog, found)
                 tool.add(found[0], found[1])
             return
         for area in self.areas:

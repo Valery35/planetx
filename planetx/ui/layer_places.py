@@ -380,9 +380,16 @@ def layer_tree(layer, ids=None, rect=None):
                         label_scale = 0.0
                     else:
                         label_color, label_scale = label.color, label.scale
+                model = dict(data).get("px_model")
+                height = dict(data).get("px_height")
+                try:
+                    lift = float(height) if height and model else 0.
+                except ValueError:
+                    lift = 0.
                 children.append(KPlace(
                     name, kind, points, color=color, width=width, fill=fill,
                     time=time, holes=holes, data=data or None,
+                    height=lift, extrude=bool(model),
                     label_color=label_color, label_scale=label_scale,
                     picture=picture))
     finally:
