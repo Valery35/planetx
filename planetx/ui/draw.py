@@ -10,15 +10,25 @@
 from qgis.gui import QgsColorButton
 from qgis.PyQt.QtCore import pyqtSignal
 from qgis.PyQt.QtGui import QColor
-from qgis.PyQt.QtWidgets import (QDialog, QDialogButtonBox, QDoubleSpinBox,
-                                 QFormLayout, QLabel, QLineEdit,
-                                 QPushButton,
-                                 QTabBar, QVBoxLayout)
+from qgis.PyQt.QtWidgets import (
+    QDialog,
+    QDialogButtonBox,
+    QDoubleSpinBox,
+    QFormLayout,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QScrollArea,
+    QTabBar,
+    QTabWidget,
+    QVBoxLayout,
+    QWidget,
+)
 
 from ..i18n import tr
 from ..qt_compat import enum
 from .solid import SolidPanel
-from .precision import History, Precision, scroll_editor
+from .precision import History, Precision
 from .instructions import Command
 from .myplaces import DEFAULT_COLOR, DEFAULT_FILL, DEFAULT_WIDTH
 
@@ -90,17 +100,28 @@ class PlaceDialog(QDialog):
         self.history = History(self, self.ruler, self._restore_mode)
         layout.addLayout(self.history.row)
         layout.addWidget(self.hint)
-        precise = QPushButton(tr("Точное построение"), self)
-        precise.setCheckable(True)
+        pages = QTabWidget(self)
+        layout.addWidget(pages, 1)
         self.precision = Precision(self)
-        panel = scroll_editor(self.precision, precise)
-        layout.addWidget(precise)
-        layout.addWidget(panel)
         self.solid = SolidPanel(self, self.style_changed.emit)
         self.command = Command(self)
-        layout.addWidget(self.command)
-        layout.addWidget(self.solid)
-        layout.addLayout(form)
+        model = QWidget(self)
+        column = QVBoxLayout(model)
+        column.addWidget(self.command)
+        column.addWidget(self.solid)
+        column.addStretch(1)
+        style = QWidget(self)
+        style.setLayout(form)
+        for widget, title in (
+            (model, tr("Модель")),
+            (self.precision, tr("Вершины")),
+            (style, tr("Оформление")),
+        ):
+            scroll = QScrollArea(pages)
+            scroll.setWidgetResizable(True)
+            scroll.setWidget(widget)
+            pages.addTab(scroll, title)
+        self.resize(510, 680)
         layout.addWidget(buttons)
         self.ruler.changed.connect(self._update)
         self._mode(0)
@@ -169,7 +190,8 @@ class PlaceDialog(QDialog):
                       "отрезка ставит новую вершину. Правая кнопка "
                       "открывает меню.")
         self.hint.setText(text)
-        self.save.setEnabled(self.ruler.shape(rubber=False) is not None)
+        self.save.setEnabled(self.ruler.shape(rubber=False) is not None
+                             and self.solid.section.valid)
 
     def style(self):
         """Цвет, толщина и заливка для фигуры."""

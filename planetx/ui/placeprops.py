@@ -401,6 +401,9 @@ class PlaceProperties(QDialog):
         buttons = QDialogButtonBox(
             enum(QDialogButtonBox, "StandardButton", "Ok")
             | enum(QDialogButtonBox, "StandardButton", "Cancel"), self)
+        self.model_ok = buttons.button(
+            enum(QDialogButtonBox, "StandardButton", "Ok")
+        )
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout = QVBoxLayout(self)

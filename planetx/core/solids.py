@@ -6,7 +6,7 @@ import math
 
 import numpy as np
 
-from . import buildings
+from . import buildings, works
 from .features import Geometry
 
 KINDS = ("", "flat", "gabled", "hipped", "skillion", "mansard",
@@ -28,6 +28,12 @@ def decode(text):
 
 def solid(shape, geo, terrain):
     """Локальная сетка в метрах, X на восток, Y на юг."""
+    section = works.read(shape.model)
+    if section and shape.extrude and geo.alts is None:
+        try:
+            return works.mesh(shape, terrain, *section)
+        except ValueError:
+            return geo
     kind, rise, az, _ = decode(shape.model)
     if not kind or geo.alts is not None or not shape.extrude:
         return geo
@@ -125,6 +131,9 @@ def tube(xy, base, height, radius, mast, lat, lon, sx, sy, geo):
 
 def burn_model(shape, grid):
     """Треугольники модели в растр высот препятствий над землёй."""
+    section = works.read(shape.model)
+    if section and section[0] in ("placer", "pit", "channel"):
+        return
     from .features import geometry
     geo = geometry(shape)
     if geo is None:

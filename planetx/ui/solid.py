@@ -5,8 +5,12 @@
 from qgis.PyQt.QtWidgets import (QComboBox, QDoubleSpinBox, QFormLayout,
                                  QLabel, QSpinBox, QWidget)
 
-from ..core.solids import KINDS, decode
+from ..core import works
+from ..core.solids import KINDS as BASE, decode
+from .works import height_labels, Works
 from ..i18n import tr
+
+KINDS = BASE + works.TYPES
 
 
 class SolidPanel(QWidget):
@@ -15,7 +19,10 @@ class SolidPanel(QWidget):
         self.history = parent.history
         self.history.panel = self
 
-        def update_model():
+        self.ruler = None
+        self.owner = parent
+        def update_model(*args):
+            self._refresh()
             changed()
             self.history.record()
 
@@ -46,6 +53,21 @@ class SolidPanel(QWidget):
             tr("Пирамида"), tr("Конус"), tr("Сфера"),
             tr("Наклонная площадка"), tr("Стена"),
             tr("Трубопровод"), tr("Мачта")])
+        self.choice.addItems(
+            [
+                tr("Мост / съезд"),
+                tr("Грунтовая плотина"),
+                tr("Карьер"),
+                tr("Золотая россыпь"),
+                tr("Открытый канал"),
+            ]
+        )
+        values = works.DEFAULT
+        section = works.read(shape.model if shape else "")
+        if section:
+            kind, values = section
+        self.section = Works(self, values, update_model)
+        self.form.addRow(self.section)
         self.choice.setCurrentIndex(KINDS.index(kind))
         self.rise.setValue(rise)
         self.az.setValue(az)
@@ -60,25 +82,52 @@ class SolidPanel(QWidget):
 
     def state(self):
         return (self.choice.currentIndex(), self.floors.value(),
-                self.tall.value(), self.rise.value(), self.az.value())
+                self.tall.value(), self.rise.value(), self.az.value(),
+                self.section.state())
 
     def restore_state(self, state):
-        i, floors, height, rise, az = state
+        i, floors, height, rise, az, section = state
         self.choice.setCurrentIndex(i)
         self.floors.setValue(floors)
         self.tall.setValue(height)
         self.rise.setValue(rise)
         self.az.setValue(az)
+        self.section.restore(section)
+        self._refresh()
+
+    def _refresh(self):
+        if self.ruler is None:
+            return
+        kind = KINDS[self.choice.currentIndex()]
+        shape = self.ruler.shape(rubber=False)
+        self.section.refresh(
+            kind, self.tall.value(), shape.points if shape else []
+        )
+        if hasattr(self.owner, "save") and hasattr(
+            self.owner.save, "setEnabled"
+        ):
+            self.owner.save.setEnabled(
+                shape is not None and self.section.valid
+            )
+        if hasattr(self.owner, "model_ok"):
+            self.owner.model_ok.setEnabled(self.section.valid)
 
     def sync(self, ruler):
+        self.ruler = ruler
         allowed = {0, 12} if ruler.mode == "point" else (
             {0, 10, 11} if ruler.mode == "path" else
             {0, 1, 9} if ruler.holes or len(ruler.points) > 256 else
             set(range(10)))
+        if not ruler.holes and not ruler.parts and len(ruler.points) <= 256:
+            if ruler.mode == "path":
+                allowed.update((13, 14, 16, 17))
+            elif ruler.mode == "polygon":
+                allowed.add(15)
         for i in range(len(KINDS)):
             self.choice.model().item(i).setEnabled(i in allowed)
         if self.choice.currentIndex() not in allowed:
             self.choice.setCurrentIndex(0)
+        self._refresh()
         self.choice.setToolTip(
             tr("Для вырезов доступна плоская крыша") if ruler.holes else "")
 
@@ -88,6 +137,13 @@ class SolidPanel(QWidget):
 
     def _rows(self):
         i = self.choice.currentIndex()
+        label = (
+            height_labels()[i - len(BASE)]
+            if i >= len(BASE)
+            else tr("Высота объекта, м")
+        )
+        self.form.labelForField(self.tall).setText(label)
+        self.section.setVisible(i >= len(BASE))
         self.profile.setText(tr("Уклон площадки, %") if i == 9 else
                              tr("Радиус сечения, м") if i >= 11 else
                              tr("Подъём крыши, м"))
@@ -105,6 +161,15 @@ class SolidPanel(QWidget):
             return shape._replace(model="") if shape and shape.model else shape
         if shape.kind == "line" and i < 10:
             return shape
+        if i >= len(BASE):
+            if shape.kind != ("polygon" if i == 15 else "line"):
+                return shape
+            return shape._replace(
+                model=works.encode(KINDS[i], self.section.state()),
+                extrude=True,
+                height=self.tall.value(),
+                mode="relativeToGround",
+            )
         text = "{}|{}|{}|{}".format(KINDS[i], self.rise.value(),
                                     self.az.value(), self.floors.value())
         return shape._replace(model=text, extrude=True,
