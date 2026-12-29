@@ -122,6 +122,10 @@ def show(window, px, py):
         if not drawing:
             menu.addAction(tr("Добавить метку")).triggered.connect(
                 lambda *a: window.add_place_here(lat, lon))
+            if window.body_key() == "earth":
+                from .examples import create
+                menu.addAction(tr("Примеры моделей")).triggered.connect(
+                    lambda *a: create(window, lat, lon))
             if getattr(getattr(view, "buildings", None), "shown", False):
                 title = tr("Копия здания для правки")
                 menu.addAction(title).triggered.connect(

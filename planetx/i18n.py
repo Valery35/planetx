@@ -12,6 +12,28 @@ import os
 __all__ = ["tr", "is_russian", "set_language", "EN"]
 
 EN = {
+    "Примеры моделей":
+        "Model examples",
+    "Учебный участок":
+        "Study area",
+    "Мост и съезд":
+        "Bridge and ramp",
+    "Плотина и канал":
+        "Dam and channel",
+    "Карьер и россыпь":
+        "Pit and placer",
+    "Автодорожный мост":
+        "Road bridge",
+    "Петлевой съезд":
+        "Loop ramp",
+    "Карьер с уступами":
+        "Benched pit",
+    "Вариант":
+        "Variant",
+    "По часовой стрелке, °":
+        "Clockwise, °",
+    "Выберите точку между 85° ю. ш. и 85° с. ш.":
+        "Choose a point between 85° S and 85° N",
     "Ширина, м": "Width, m",
     "Проверьте контур, повороты и размеры.":
         "Check the outline, bends and dimensions.",

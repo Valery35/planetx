@@ -9,7 +9,9 @@
 
 <img src="planetx/icon.svg" width="96" align="right" alt="PlanetX">
 
-A 3D globe inside QGIS. PlanetX version 1.51.0.
+A 3D globe inside QGIS. PlanetX version 1.51.1.
+
+Right-click the Earth and choose Model examples. Set a rotation, choose one of 16 variants and select a model or a group. The study area has one layout. Edit the new folder’s objects in My Places. Available between 85° S and 85° N.
 
 [Engineering editor · examples in Lite](https://valery35.github.io/planetx-lite/editor.html)
 
