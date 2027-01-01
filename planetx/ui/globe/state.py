@@ -326,12 +326,14 @@ class StateMixin:
             if not earth and key not in ANY_BODY + RELIEF_BODY:
                 continue
             title = (names.get(key) or maps.get(key) or (key,))[0]
-            rows.append((key, title, self._row_opacity(key),
-                         key in POINT_LAYERS or key in QGIS_LAYERS
-                         or key in PICTURE_LAYERS or key == "geology"
-                         or hasattr(self.row_tool(key), "export_picture")
-                         or hasattr(self.row_tool(key), "export_jobs")
-                         or key in tilemaps.MAPS, on))
+            tool = self.row_tool(key)
+            export = (key in POINT_LAYERS or key in QGIS_LAYERS
+                      or key in PICTURE_LAYERS or key == "geology"
+                      or hasattr(tool, "export_picture")
+                      or hasattr(tool, "export_jobs") or key in tilemaps.MAPS)
+            if hasattr(tool, "can_export"):
+                export = tool.can_export(key)
+            rows.append((key, title, self._row_opacity(key), export, on))
         theme = getattr(self, "theme_key", "") or parked.get("map", "")
         if theme and earth and theme in maps:
             rows.append(("map", maps[theme][0], self._row_opacity("map"),
@@ -350,8 +352,9 @@ class StateMixin:
             panel.set_active(self._active_rows())
 
     def _layer_opacity(self, key):
+        default = getattr(self.row_tool(key), "default_opacity", 1.0)
         return min(1.0, max(0.0, float(QgsSettings().value(
-            OPACITY_KEY + key, 1.0, type=float))))
+            OPACITY_KEY + key, default, type=float))))
 
     def _active_off(self, key):
         """«Убрать с глобуса» строки «На глобусе»: слой выключен, строки

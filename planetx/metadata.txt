@@ -3,7 +3,7 @@ name=PlanetX
 qgisMinimumVersion=3.36
 qgisMaximumVersion=4.99
 description=3D globe for QGIS: satellite imagery, terrain, atmosphere, borders, roads and labels, project layers on the globe, My Places, ruler, map synchronization, place search and grab-the-Earth navigation
-version=1.51.1
+version=1.52.0
 author=ООО «Информ++»
 email=xbbster@gmail.com
 about=A 3D globe in its own window inside QGIS. The whole Earth is shown
@@ -96,7 +96,8 @@ category=Web
 icon=icon.png
 experimental=False
 deprecated=False
-changelog=1.51.1 Right-click the globe and choose Model examples to create editable engineering models.
+changelog=1.52.0 Animate nine NASA GEOS-FP atmosphere layers, view the five-day forecast and add numeric rasters to QGIS.
+    1.51.1 Right-click the globe and choose Model examples to create editable engineering models.
     1.51.0 Edit bridges, ramps, dams, pits, gold placers and open channels. Estimate uniform flow and free overflow. Exchange models with Lite via KML.
       1.50.0 Edit precise shapes and 3D models, snap vertices, export to GeoPackage and compare visibility, radio paths, sunlight and shadows before and after construction.
       1.49.1 Add legends for GBIF record density, active observation groups and the gull track. Update QGIS geometry enums.

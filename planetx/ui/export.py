@@ -218,6 +218,14 @@ def add_raster(path, title, stops=None, rights="", group=None, copy=None,
     group - название группы, без него «PlanetX - слои глобуса». copy -
     растр копирует слой глобуса, без него - когда группы нет (_to_group).
     abstract - описание в метаданных слоя."""
+    layer = styled_raster(path, title, stops, rights, abstract)
+    if layer is None:
+        return None
+    return _to_group(layer, group, copy)
+
+
+def styled_raster(path, title, stops, rights="", abstract=""):
+    """Растр с раскраской и подписью источника без добавления в проект."""
     layer = QgsRasterLayer(path, title, "gdal")
     if not layer.isValid():
         return None
@@ -239,7 +247,7 @@ def add_raster(path, title, stops=None, rights="", group=None, copy=None,
         if abstract:
             meta.setAbstract(abstract)
         layer.setMetadata(meta)
-    return _to_group(layer, group, copy)
+    return layer
 
 
 def add_xyz(url, title, max_level, rights="", group=None, extent=None):

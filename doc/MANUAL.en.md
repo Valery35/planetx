@@ -3383,6 +3383,52 @@ the raster EMIT absorption band depth. The band depth grows with the share
 of the mineral in the cell, but it also depends on grain size, so it is not
 taken as a share.
 
+### NASA GEOS-FP atmosphere
+
+In Add data, open Earth now and select NASA GEOS-FP atmosphere.
+Choose a variable and a UTC time from the last 30 days of the archive.
+Check the box to download one global model field from NASA NCCS, about
+3.3 MB. Each variable has its own time and transparency. You can show
+several at once. Uncheck a box to cancel the download or hide the layer.
+
+Select 5-day forecast instead of GEOS-FP archive to switch all GEOS-FP
+layers together. PlanetX checks recent 00 and 12 UTC runs and selects
+a complete run for all nine variables. The issue time and the valid time
+are shown separately. The five days start at issue time, so some frames
+may already be in the past. Refresh available times checks for a new run.
+
+Animation… initially selects the full forecast, 40 three-hour frames
+or about 134 MB per variable. You can shorten the period. Forecast water
+vapour is averaged over the middle hour of each three-hour interval.
+
+The globe uses an in-memory raster. Once loaded, choose To the QGIS
+project… to save the selected field as a numerical raster. Unchecking
+the box leaves the exported project layer intact.
+
+Dust, sea salt, black and organic carbon, sulphates, nitrates and total
+aerosols show column optical depth. This does not measure ground-level
+concentration. Precipitation in mm/h includes snow as water equivalent.
+Times mark the centre of each three-hour average. Column water vapour
+in kg/m² is instantaneous in the archive.
+
+Choose Animation… to open the player over the globe. Set the start
+and end in UTC, choose seconds per frame and press Play. Frames are
+three hours apart. The current frame stays visible until the next
+one arrives. The slider selects a single frame. Loop repeats the period.
+
+All enabled GEOS-FP layers plays the selected field together with the
+other enabled fields in this group. Each frame waits for the entire
+set. In the archive water vapour is sampled at the start and the other
+fields at its midpoint. Both times appear when they differ.
+
+The player keeps up to 40 fields in memory. Longer sequences can require
+new downloads on replay. Choose Back to layers to export the current frame.
+
+Each field remains a separate layer in the NASA GEOS-FP atmosphere group.
+Numerical GeoTIFFs in EPSG:4326 go to the project home or the PlanetX
+results folder in the QGIS profile. Grid spacing is 0.3125° in longitude
+and 0.25° in latitude. Source — NASA GMAO, GEOS-FP.
+
 ### JAXA data
 
 The JAXA data… item of the Site analysis submenu of the globe menu opens

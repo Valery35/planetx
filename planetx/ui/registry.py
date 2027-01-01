@@ -8,7 +8,7 @@
 глобуса (ui/globe) обходят реестр.
 """
 from ..core.rows import Registry
-from . import observations
+from . import geosfp, observations
 from . import (aef, buildings, cables, cadastre, canopy, clouds, currents,
                cutaway, deposits, faults, fieldmap, fires, geoid, geomap, grid,
                infra, magnetic, metar, miningareas, munis, paleo, plants,
@@ -26,6 +26,7 @@ ROWS = Registry().add(
     *currents.ROWS,
     *clouds.ROWS,
     *metar.ROWS,
+    *geosfp.ROWS,
     *observations.ROWS,
     *fieldmap.ROWS,
     *canopy.ROWS,

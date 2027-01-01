@@ -7502,6 +7502,70 @@ EN = {
     "Угол до эталона, °": "Angle to the reference, °",
     "Классы: {list}. Без класса {none} %.":
         "Classes: {list}. Without a class {none} %.",
+    # Атмосфера NASA GEOS-FP
+    "Архив GEOS-FP": "GEOS-FP archive",
+    "Прогноз на 5 суток": "5-day forecast",
+    "Прогноз GEOS-FP": "GEOS-FP forecast",
+    "40 сроков через 3 часа от выпуска. Один глобальный срез около 3,3 МБ.":
+        "40 three-hour slots from issue time. About 3.3 MB per global field.",
+    "Режим для всех слоёв GEOS-FP": "Mode for all GEOS-FP layers",
+    "Разные сроки слоёв": "Different valid times",
+    "Прогноз от {time} UTC": "Forecast issued at {time} UTC",
+    "Полного прогноза нет. Обновите список сроков.":
+        "No complete forecast available. Refresh available times.",
+    "Водяной пар — среднее за центральный час трёхчасового интервала.":
+        "Water vapour averaged over the middle hour of each three-hour slot.",
+    "Анимация…": "Animation…",
+    "{n} с/кадр": "{n} s/frame",
+    "Повторять": "Loop",
+    "Все включённые GEOS-FP": "All enabled GEOS-FP layers",
+    "К слоям": "Back to layers",
+    "Запустить": "Play",
+    "Начало должно быть раньше конца периода.":
+        "Start time must be earlier than end time.",
+    "Выберите период, доступный всем слоям.":
+        "Choose a period available for all layers.",
+    "Кадров — {n}. Загрузка до {mb} МБ за проход.":
+        "{n} frames. Up to {mb} MB per pass.",
+    "Загрузка кадра {n} из {total}…": "Loading frame {n} of {total}…",
+    "Водяной пар — начало интервала, остальные слои — середина.":
+        "Water vapour at the start of the interval, other fields at midpoint.",
+    "Записать глобальный срез в GeoTIFF и добавить в проект QGIS.":
+        "Write the global field to GeoTIFF and add it to the QGIS project.",
+    "Атмосфера NASA GEOS-FP": "NASA GEOS-FP atmosphere",
+    "Аэрозоли, водяной пар и осадки на всей Земле каждые три часа.":
+        "Global aerosols, water vapour and precipitation every three hours.",
+    "Минеральная пыль": "Mineral dust",
+    "Морская соль": "Sea salt",
+    "Все аэрозоли": "All aerosols",
+    "Чёрный углерод": "Black carbon",
+    "Органический углерод": "Organic carbon",
+    "Сульфаты": "Sulphates",
+    "Нитраты": "Nitrates",
+    "Водяной пар, кг/м²": "Water vapour, kg/m²",
+    "Осадки, мм/ч": "Precipitation, mm/h",
+    "Обновить список сроков": "Refresh available times",
+    "Загрузка данных NASA…": "Downloading NASA data…",
+    "Ошибка сети — {error}": "Network error — {error}",
+    "Ошибка записи — {error}": "Write error — {error}",
+    "Проверьте срок и обновите список. Сервер не выдал "
+    "полное поле с ожидаемой сеткой и временем.":
+        "Check the time and refresh the list. The server did not "
+        "return a complete field for the expected grid and time.",
+    "Оптическая толща аэрозоля во всей атмосфере. "
+    "Среднее за три часа, время в середине интервала.":
+        "Column aerosol optical depth. Three-hour average, "
+        "time at the centre of the interval.",
+    "Запас водяного пара во всём столбе атмосферы в выбранный момент.":
+        "Total column water vapour at the selected time.",
+    "Дождь и снег в водном эквиваленте. Среднее за три часа, "
+    "время в середине интервала.":
+        "Rain and snow as water equivalent. Three-hour average, "
+        "time at the centre of the interval.",
+    "Один срез модели на весь мир, около 3,3 МБ.":
+        "One global model field, about 3.3 MB.",
+    "Слой добавлен. Файл — {path}": "Layer added. File — {path}",
+
     # Данные JAXA (ui/jaxa.py).
     "Данные JAXA": "JAXA data",
     "Данные JAXA…": "JAXA data…",

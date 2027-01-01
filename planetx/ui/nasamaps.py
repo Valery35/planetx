@@ -41,6 +41,7 @@ from ..core import satellites as satellites_core
 from ..i18n import is_russian, tr
 from ..net.overlay import fetch_bytes
 from ..qt_compat import enum, enum_int
+from .geosfp import GeosControls, forecast_tip
 from .registry import ROWS
 from .satellites import group_names as satellite_group_names
 from .themes import group_names, layer_tip, theme_names
@@ -122,6 +123,8 @@ DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(
 def layer_group_names():
     """Группы слоёв витрины: ключ, название, подсказка."""
     return (
+        ("geosfp", tr("Атмосфера NASA GEOS-FP"), tr(
+            "Аэрозоли, водяной пар и осадки на всей Земле каждые три часа.")),
         ("sky", tr("Небо и свет"), tr(
             "Солнце и ночная сторона, звёзды, облака "
             "и искусственные спутники.")),
@@ -185,7 +188,7 @@ def catalog_sections():
         (SECTION + "now", tr("Земля сейчас"), tr(
             "Погода, снимки и карты NASA по дням - огонь, вода, воздух, "
             "жизнь, а также почвы."),
-         ("weather", "fire", "water", "gases", "life", "soil",
+         ("weather", "geosfp", "fire", "water", "gases", "life", "soil",
           themes.GIBS_GROUP)),
         (SECTION + "archive", tr("Архив и съёмка"), tr(
             "Прежние снимки, исторические карты, космоснимки и облака "
@@ -747,6 +750,7 @@ class NasaMaps(QWidget):
         self.export.setToolTip(tr(
             "Видимое на глобусе слоем в проект QGIS - объекты в рамке "
             "вида или картинка карты."))
+        self.export_tip = self.export.toolTip()
         self.export.clicked.connect(self._export_chosen)
         buttons = QHBoxLayout()
         buttons.addWidget(self.toggle, 1)
@@ -755,6 +759,8 @@ class NasaMaps(QWidget):
         right.setContentsMargins(0, 0, 0, 0)
         right.addWidget(self.list, 3)
         right.addWidget(self.details, 1)
+        self.geos = GeosControls(self)
+        right.addWidget(self.geos)
         right.addLayout(buttons)
         body = QHBoxLayout()
         body.setContentsMargins(0, 0, 0, 0)
@@ -1015,6 +1021,10 @@ class NasaMaps(QWidget):
             return base_credit(key)
         if kind == TOOL:
             return tr("окно у точки взгляда")
+        if kind == LAYER:
+            tool = self.globe.row_tool(key)
+            if hasattr(tool, "catalog_source"):
+                return tool.catalog_source(key)
         return SOURCES.get(key, "")
 
     def _label(self, key):
@@ -1095,6 +1105,10 @@ class NasaMaps(QWidget):
 
     def _describe(self, key):
         """Описание строки под списком и кнопки к ней."""
+        self.geos.select(key)
+        self.details.setMaximumHeight(
+            self.details.fontMetrics().lineSpacing() * 5
+            if self.geos.key else 16777215)
         if key not in self.items:
             self._chosen = ""
             self.details.setText(tr(
@@ -1105,12 +1119,19 @@ class NasaMaps(QWidget):
             self.export.setVisible(False)
             return
         self._chosen = key
+        if self.geos.key:
+            self.export.setToolTip(tr("Записать глобальный срез в GeoTIFF "
+                                      "и добавить в проект QGIS."))
+        else:
+            self.export.setToolTip(self.export_tip)
         if self.items[key][2] == GIBS and key not in self._loaded \
                 and key not in self._replies and key not in self._queue:
             self._queue.append(key)
             self._pump()
         name, tip = self.names[key]
         sub = self.subtitle(key)
+        if self.geos.key and self.globe.row_tool(key).forecast:
+            tip = forecast_tip(key)
         text = "<b>{}</b>".format(html.escape(name))
         if sub:
             text += "<br><i>{}</i>".format(html.escape(sub))
@@ -1179,6 +1200,12 @@ class NasaMaps(QWidget):
                 self.groups.setCurrentRow(n)
                 self.groups.blockSignals(False)
         self._filter()
+        if group == "geosfp" and not self.search.text():
+            key = self.geos.key or "geos_duexttau"
+            self.list.setCurrentItem(self.items[key][0])
+            self._describe(key)
+        elif self.geos.key and self.items[self.geos.key][0].isHidden():
+            self._describe("")
 
     def _filter(self, *args):
         text = self.search.text().strip().lower()
